@@ -411,17 +411,17 @@ dims not compatible with existing data.
 
 =cut
 
+my $glueflex_usage = 'Usage $hdr = glueflex("filename"|FILEHANDLE,$pdl[,$hdr])';
 sub glueflex {
-  my $usage = 'Usage $hdr = glueflex("filename"|FILEHANDLE,$pdl[,$hdr])';
   my ($name,$pdl,$hdr) = @_;
-  barf $usage if @_ < 2 or @_ > 3 or !UNIVERSAL::isa($pdl, 'PDL');
+  barf $glueflex_usage if @_ < 2 or @_ > 3 or !UNIVERSAL::isa($pdl, 'PDL');
   my $isname = 0;
   my $d;
   # Test if $name is a file handle
   if (defined fileno($name)) {
     $d = $name;
   } else {
-    barf $usage if ref $name;
+    barf $glueflex_usage if ref $name;
     barf "'$name' must be real filename: $!" if !-f $name;
     $isname = 1;
     open $d, '>>', $name or barf "Couldn't open '$name' for appending: $!";
