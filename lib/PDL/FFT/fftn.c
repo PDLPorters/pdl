@@ -262,7 +262,7 @@ factorize (int nPass, int * kt, int *factor)
 }
 
 # define FFTN		FFT_CONCAT(fftn, FFT_SUFFIX) /* maybe trailing [fl] */
-# define FFTNS		FFT_STR(FTN)	/* name for error message */
+# define FFTNS		FFT_STR(FFTN)	/* name for error message */
 # define FFTRADIX	FFT_CONCAT(fftradix, FFT_SUFFIX) /* maybe trailing [fl] */
 # define FFTRADIXS	FFT_STR(FFTRADIX)	/* name for error message */
 
