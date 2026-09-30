@@ -169,7 +169,6 @@
 #define _FFTN_C
 /* we use CPP to re-include this same file for double/float cases */
 
-#include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
 #include "fftn.h"
@@ -301,7 +300,7 @@ factorize (int nPass, int * kt, int *factor)
 /*
  * singleton's mixed radix routine
  */
-static int
+static char *
 FFTRADIX (REAL Re [],
 	  REAL Im [],
 	  size_t nTotal,
@@ -324,10 +323,12 @@ FFTRADIX (REAL Re [],
 #endif
 #ifndef FFTRADIX_MALLOC
 #define FFTRADIX_MALLOC(t, p, n) \
-  do { p = malloc(sizeof(t) * n); if (!p) FFTRADIX_RETURN(-1); } while (0)
+  do { p = malloc(sizeof(t) * n); if (!p) FFTRADIX_RETURN( \
+    "Error: " FFTRADIXS "() - insufficient memory." \
+  ); } while (0)
 #endif
    if (nPass < 2)
-     return 0;
+     return NULL;
 
    int ii, nFactor, factor[NFACTOR], kspan, ispan, inc;
    int j, jc, jf, jj, k, k1, k3, kk, kt, nn, ns, nt;
@@ -402,8 +403,7 @@ FFTRADIX (REAL Re [],
    /* test that nFactors is in range */
    if (nFactor > NFACTOR)
      {
-	fprintf (stderr, "Error: " FFTRADIXS "() - exceeded number of factors\n");
-	goto Memory_Error;
+        FFTRADIX_RETURN("Error: " FFTRADIXS "() - exceeded number of factors\n");
      }
 
    /* compute fourier transform */
@@ -565,8 +565,7 @@ FFTRADIX (REAL Re [],
        default:
 	 /* transform for odd factors */
 #ifdef FFT_RADIX4
-	 fprintf (stderr, "Error: " FFTRADIXS "(): compiled for radix 2/4 only\n");
-	 FFTRADIX_RETURN(-1);
+	 FFTRADIX_RETURN("Error: " FFTRADIXS "(): compiled for radix 2/4 only\n");
 	 break;
 #else	/* FFT_RADIX4 */
 	 ispan = kspan;
@@ -659,7 +658,7 @@ FFTRADIX (REAL Re [],
 		 c1 = cos (s1);
 		 s1 = sin (s1);
 		 if (jf > maxFactors)
-		   goto Memory_Error;
+                   FFTRADIX_RETURN("Error: " FFTRADIXS "() - exceeded number of factors\n");
 		 Cos [jf - 1] = 1.0;
 		 Sin [jf - 1] = 0.0;
 		 j = 1;
@@ -873,7 +872,7 @@ Permute_Single:
      }
 
    if ((kt << 1) + 1 >= nFactor)
-     FFTRADIX_RETURN(0);
+     FFTRADIX_RETURN(NULL);
    ispan = Perm [kt];
 
    /* permutation for square-free factors of n */
@@ -886,7 +885,7 @@ Permute_Single:
    nn = factor [kt] - 1;
    kt++;
    if (nn > maxPerm)
-     goto Memory_Error;
+     FFTRADIX_RETURN("Error: " FFTRADIXS "() - exceeded number of permutations\n");
 
    j = jj = 0;
    for (;;) {
@@ -987,12 +986,7 @@ Permute_Single:
 	 } while (jj);
       } while (j != 1);
    }
-   FFTRADIX_RETURN(0);			/* exit point here */
-
-   /* alloc or other problem, do some clean-up */
-Memory_Error:
-   fprintf (stderr, "Error: " FFTRADIXS "() - insufficient memory.\n");
-   FFTRADIX_RETURN(-1);
+   FFTRADIX_RETURN(NULL);			/* exit point here */
 #undef FFTRADIX_RETURN
 #undef FFTRADIX_MALLOC
 }
@@ -1000,7 +994,7 @@ Memory_Error:
 /*
  *
  */
-int
+char *
 FFTN (size_t ndim,
       const size_t dims [],
       REAL Re [],
@@ -1077,7 +1071,7 @@ FFTN (size_t ndim,
 
 	for (i = 0; i < ndim; i++)
 	  {
-	     int ret;
+	     char * ret;
 	     nSpan *= dims [i];
 	     ret = FFTRADIX (Re, Im, nTotal, dims [i], nSpan, iSign,
 			     maxFactors, maxPerm);
@@ -1088,7 +1082,7 @@ FFTN (size_t ndim,
      }
    else
      {
-	int ret;
+	char * ret;
 	ret = FFTRADIX (Re, Im, nTotal, nTotal, nTotal, iSign,
 			maxFactors, maxPerm);
 	/* exit, clean-up already done */
@@ -1112,11 +1106,10 @@ FFTN (size_t ndim,
 	     Im_Data (i) *= scaling;
 	  }
      }
-   return 0;
+   return NULL;
 
    Dimension_Error:
-   fprintf (stderr, "Error: " FFTNS "() - dimension error\n");
-   return -1;
+   return "Error: " FFTNS "() - dimension error\n";
 }
 #endif	/* _FFTN_C */
 /*----------------------- end-of-file (C source) -----------------------*/

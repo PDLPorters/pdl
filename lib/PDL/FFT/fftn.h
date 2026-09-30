@@ -84,7 +84,7 @@
 extern "C" {
 #endif
    /* double precision routine */
-   extern int fftn (size_t /* ndim */,
+   extern char * fftn (size_t /* ndim */,
 		    const size_t /* dims */[],
 		    double /* Re */[],
 		    double /* Im */[],
@@ -92,14 +92,14 @@ extern "C" {
 		    double /* scaling */);
 
    /* float precision routine */
-   extern int fftnf (size_t /* ndim */,
+   extern char * fftnf (size_t /* ndim */,
 		     const size_t /* dims */[],
 		     float /* Re */[],
 		     float /* Im */[],
 		     int   /* isign */,
 		     float /* scaling */);
 
-   extern int fftnl (size_t /* ndim */,
+   extern char * fftnl (size_t /* ndim */,
 		     const size_t /* dims */[],
 		     long double /* Re */[],
 		     long double /* Im */[],

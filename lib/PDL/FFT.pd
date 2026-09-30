@@ -90,87 +90,93 @@ and so may not be installed.
 EOD
 
 pp_def('fft',
-	Pars => '[io]real(n); [io]imag(n);',
-	GenericTypes => $F,
-	CHeader => qq{#include "fftn.h"\n},
-	Code => 'fftn$TFDE(f,,l)($SIZE(n), NULL, $P(real), $P(imag), -1, 1.);',
-	Doc=><<'EOF',
+  Pars => '[io]real(n); [io]imag(n);',
+  GenericTypes => $F,
+  CHeader => qq{#include "fftn.h"\n},
+  Code => '
+    char *ret = fftn$TFDE(f,,l)($SIZE(n), NULL, $P(real), $P(imag), -1, 1.);
+    if (ret) $CROAK("%s", ret);
+  ',
+  Doc=><<'EOF',
 =for ref
 
 Complex 1-D FFT of the "real" and "imag" arrays [inplace]. A single
-cfloat/cdouble input ndarray can also be used.
+cfloat/cdouble/cldouble input ndarray can also be used.
 EOF
-	PMCode => pp_line_numbers(__LINE__,<<'EOF'),
+  PMCode => pp_line_numbers(__LINE__,<<'EOF'),
 sub PDL::fft {
-	# Convert the first argument to decimal and check for trouble.
-	my ($re, $im) = @_;
-	if (!$re->type->real) {
-		$im=$re->im;
-		$re=$re->re;
-	}
-	eval {	todecimal($re);	};
-	if ($@) {
-		$@ =~ s/ at .*//s;
-		barf("Error in FFT with first argument: $@");
-	}
-	# Convert the second argument to decimal and check for trouble.
-	eval {	todecimal($im);	};
-	if ($@) {
-		$@ =~ s/ at .*//s;
-		my $message = "Error in FFT with second argument: $@";
-		$message .= '. Did you forget to supply the second (imaginary) ndarray?'
-			if ($message =~ /undefined value/);
-		barf($message);
-	}
-	PDL::_fft_int($re,$im);
-	if (!$_[0]->type->real) {
-		$_[0]= czip($re, $im);
-	} else {
-		$_[0]=$re,$_[1]=$im;
-	}
+  # Convert the first argument to decimal and check for trouble.
+  my ($re, $im) = @_;
+  if (!$re->type->real) {
+    $im=$re->im;
+    $re=$re->re;
+  }
+  eval {	todecimal($re);	};
+  if ($@) {
+    $@ =~ s/ at .*//s;
+    barf("Error in FFT with first argument: $@");
+  }
+  # Convert the second argument to decimal and check for trouble.
+  eval {	todecimal($im);	};
+  if ($@) {
+    $@ =~ s/ at .*//s;
+    my $message = "Error in FFT with second argument: $@";
+    $message .= '. Did you forget to supply the second (imaginary) ndarray?'
+      if $message =~ /undefined value/;
+    barf($message);
+  }
+  PDL::_fft_int($re,$im);
+  if (!$_[0]->type->real) {
+    $_[0]= czip($re, $im);
+  } else {
+    $_[0]=$re,$_[1]=$im;
+  }
 }
 EOF
 );
 
 pp_def('ifft',
-	Pars => '[io]real(n); [io]imag(n);',
-	GenericTypes => $F,
-	CHeader => qq{#include "fftn.h"\n},
-	Code => 'fftn$TFDE(f,,l)($SIZE(n), NULL, $P(real), $P(imag), 1, -1.);',
-	Doc=><<'EOF',
+  Pars => '[io]real(n); [io]imag(n);',
+  GenericTypes => $F,
+  CHeader => qq{#include "fftn.h"\n},
+  Code => '
+    char *ret = fftn$TFDE(f,,l)($SIZE(n), NULL, $P(real), $P(imag), 1, -1.);
+    if (ret) $CROAK("%s", ret);
+  ',
+  Doc=><<'EOF',
 =for ref
 
 Complex inverse 1-D FFT of the "real" and "imag" arrays [inplace]. A single
 cfloat/cdouble input ndarray can also be used.
 EOF
-	PMCode => pp_line_numbers(__LINE__,<<'EOF'),
+  PMCode => pp_line_numbers(__LINE__,<<'EOF'),
 sub PDL::ifft {
-	# Convert the first argument to decimal and check for trouble.
-	my ($re, $im) = @_;
-	if (!$re->type->real) {
-		$im=$re->im;
-		$re=$re->re;
-	}
-	eval {	todecimal($re);	};
-	if ($@) {
-		$@ =~ s/ at .*//s;
-		barf("Error in FFT with first argument: $@");
-	}
-	# Convert the second argument to decimal and check for trouble.
-	eval {	todecimal($im);	};
-	if ($@) {
-		$@ =~ s/ at .*//s;
-		my $message = "Error in FFT with second argument: $@";
-		$message .= '. Did you forget to supply the second (imaginary) ndarray?'
-			if ($message =~ /undefined value/);
-		barf($message);
-	}
-	PDL::_ifft_int($re,$im);
-	if (!$_[0]->type->real) {
-		$_[0]= czip($re, $im);
-	} else {
-		$_[0]=$re,$_[1]=$im;
-	}
+  # Convert the first argument to decimal and check for trouble.
+  my ($re, $im) = @_;
+  if (!$re->type->real) {
+    $im=$re->im;
+    $re=$re->re;
+  }
+  eval {	todecimal($re);	};
+  if ($@) {
+    $@ =~ s/ at .*//s;
+    barf("Error in FFT with first argument: $@");
+  }
+  # Convert the second argument to decimal and check for trouble.
+  eval {	todecimal($im);	};
+  if ($@) {
+    $@ =~ s/ at .*//s;
+    my $message = "Error in FFT with second argument: $@";
+    $message .= '. Did you forget to supply the second (imaginary) ndarray?'
+      if ($message =~ /undefined value/);
+    barf($message);
+  }
+  PDL::_ifft_int($re,$im);
+  if (!$_[0]->type->real) {
+    $_[0]= czip($re, $im);
+  } else {
+    $_[0]=$re,$_[1]=$im;
+  }
 }
 EOF
 );
