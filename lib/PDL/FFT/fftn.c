@@ -211,6 +211,7 @@ factorize (int nPass, int * kt, int *factor)
    /* determine the factors of n */
    while ((nPass % 16) == 0)	/* factors of 4 */
      {
+	if (nFactor >= NFACTOR) return nFactor;
 	factor [nFactor++] = 4;
 	nPass /= 16;
      }
@@ -218,6 +219,7 @@ factorize (int nPass, int * kt, int *factor)
    do {
       while ((nPass % jj) == 0)
 	{
+	   if (nFactor >= NFACTOR) return nFactor;
 	   factor [nFactor++] = j;
 	   nPass /= jj;
 	}
@@ -227,6 +229,7 @@ factorize (int nPass, int * kt, int *factor)
    if (nPass <= 4)
      {
 	*kt = nFactor;
+	if (nFactor >= NFACTOR) return nFactor;
 	factor [nFactor] = nPass;
 	if (nPass != 1)
 	  nFactor++;
@@ -235,6 +238,7 @@ factorize (int nPass, int * kt, int *factor)
      {
 	if (nPass - (nPass / 4 << 2) == 0)
 	  {
+	     if (nFactor >= NFACTOR) return nFactor;
 	     factor [nFactor++] = 2;
 	     nPass /= 4;
 	  }
@@ -243,6 +247,7 @@ factorize (int nPass, int * kt, int *factor)
 	do {
 	   if ((nPass % j) == 0)
 	     {
+		if (nFactor >= NFACTOR) return nFactor;
 		factor [nFactor++] = j;
 		nPass /= j;
 	     }
@@ -252,9 +257,10 @@ factorize (int nPass, int * kt, int *factor)
    if (*kt)
      {
 	j = *kt;
-	do
+	do {
+	  if (nFactor >= NFACTOR) return nFactor;
 	  factor [nFactor++] = factor [--j];
-	while (j);
+	} while (j);
      }
 
    return nFactor;
@@ -401,7 +407,7 @@ FFTRADIX (REAL Re [],
 
    nFactor = factorize (nPass, &kt, factor);
    /* test that nFactors is in range */
-   if (nFactor > NFACTOR)
+   if (nFactor >= NFACTOR)
      {
         FFTRADIX_RETURN("Error: " FFTRADIXS "() - exceeded number of factors\n");
      }
@@ -1071,9 +1077,8 @@ FFTN (size_t ndim,
 
 	for (i = 0; i < ndim; i++)
 	  {
-	     char * ret;
 	     nSpan *= dims [i];
-	     ret = FFTRADIX (Re, Im, nTotal, dims [i], nSpan, iSign,
+	     char *ret = FFTRADIX (Re, Im, nTotal, dims [i], nSpan, iSign,
 			     maxFactors, maxPerm);
 	     /* exit, clean-up already done */
 	     if (ret)
@@ -1082,8 +1087,7 @@ FFTN (size_t ndim,
      }
    else
      {
-	char * ret;
-	ret = FFTRADIX (Re, Im, nTotal, nTotal, nTotal, iSign,
+	char *ret = FFTRADIX (Re, Im, nTotal, nTotal, nTotal, iSign,
 			maxFactors, maxPerm);
 	/* exit, clean-up already done */
 	if (ret)
