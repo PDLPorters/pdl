@@ -15,6 +15,14 @@ foreach my $type(double,float,cdouble,cfloat){
   is_pdl $pa, pdl($type,1,-1,1,-1), "ifft for type $type";
 }
 
+{
+my $L = 157464;
+my $x = sin(sequence(float,$L)*0.37);
+my ($re,$im) = ($x->copy,zeroes(float,$L));
+eval { fft($re,$im) };
+like $@, qr/exceeded number of factors/;
+}
+
 my $pa = rfits("lib/PDL/Demos/m51.fits");
 
 {
