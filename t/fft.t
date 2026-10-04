@@ -15,12 +15,17 @@ foreach my $type(double,float,cdouble,cfloat){
   is_pdl $pa, pdl($type,1,-1,1,-1), "ifft for type $type";
 }
 
+sub test_fft {
+  my ($L) = @_;
+  my $x = sin(sequence(float,$L)*float(0.37));
+  my ($re,$im) = ($x->copy,zeroes(float,$L));
+  eval { fft($re,$im) };
+}
 {
-my $L = 157464;
-my $x = sin(sequence(float,$L)*0.37);
-my ($re,$im) = ($x->copy,zeroes(float,$L));
-eval { fft($re,$im) };
-like $@, qr/exceeded number of factors/;
+test_fft(52488);
+is $@, '', 'no error with 52488=11 factors';
+test_fft(157464);
+like $@, qr/exceeded number of factors/, 'error with 12 factors';
 }
 
 my $pa = rfits("lib/PDL/Demos/m51.fits");

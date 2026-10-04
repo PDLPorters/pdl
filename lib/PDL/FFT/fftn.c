@@ -202,7 +202,7 @@
 
 /* return the number of factors */
 static int
-factorize (int nPass, int * kt, int *factor)
+factorize (int nPass, int * kt, int *factor, int bufsiz)
 {
    int nFactor = 0;
    int j, jj;
@@ -211,7 +211,7 @@ factorize (int nPass, int * kt, int *factor)
    /* determine the factors of n */
    while ((nPass % 16) == 0)	/* factors of 4 */
      {
-	if (nFactor >= NFACTOR) return nFactor;
+	if (nFactor >= bufsiz) return nFactor+1;
 	factor [nFactor++] = 4;
 	nPass /= 16;
      }
@@ -219,7 +219,7 @@ factorize (int nPass, int * kt, int *factor)
    do {
       while ((nPass % jj) == 0)
 	{
-	   if (nFactor >= NFACTOR) return nFactor;
+	   if (nFactor >= bufsiz) return nFactor+1;
 	   factor [nFactor++] = j;
 	   nPass /= jj;
 	}
@@ -229,7 +229,7 @@ factorize (int nPass, int * kt, int *factor)
    if (nPass <= 4)
      {
 	*kt = nFactor;
-	if (nFactor >= NFACTOR) return nFactor;
+	if (nFactor >= bufsiz) return nFactor+1;
 	factor [nFactor] = nPass;
 	if (nPass != 1)
 	  nFactor++;
@@ -238,7 +238,7 @@ factorize (int nPass, int * kt, int *factor)
      {
 	if (nPass - (nPass / 4 << 2) == 0)
 	  {
-	     if (nFactor >= NFACTOR) return nFactor;
+	     if (nFactor >= bufsiz) return nFactor+1;
 	     factor [nFactor++] = 2;
 	     nPass /= 4;
 	  }
@@ -247,7 +247,7 @@ factorize (int nPass, int * kt, int *factor)
 	do {
 	   if ((nPass % j) == 0)
 	     {
-		if (nFactor >= NFACTOR) return nFactor;
+		if (nFactor >= bufsiz) return nFactor+1;
 		factor [nFactor++] = j;
 		nPass /= j;
 	     }
@@ -258,7 +258,7 @@ factorize (int nPass, int * kt, int *factor)
      {
 	j = *kt;
 	do {
-	  if (nFactor >= NFACTOR) return nFactor;
+	  if (nFactor >= bufsiz) return nFactor+1;
 	  factor [nFactor++] = factor [--j];
 	} while (j);
      }
@@ -405,9 +405,9 @@ FFTRADIX (REAL Re [],
    jf = 0;
    /* determine the factors of n */
 
-   nFactor = factorize (nPass, &kt, factor);
+   nFactor = factorize (nPass, &kt, factor, NFACTOR);
    /* test that nFactors is in range */
-   if (nFactor >= NFACTOR)
+   if (nFactor > NFACTOR)
      {
         FFTRADIX_RETURN("Error: " FFTRADIXS "() - exceeded number of factors\n");
      }
