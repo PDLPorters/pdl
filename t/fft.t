@@ -24,8 +24,7 @@ sub test_fft {
 {
 test_fft(52488);
 is $@, '', 'no error with 52488=11 factors';
-test_fft(157464);
-like $@, qr/exceeded number of factors/, 'error with 12 factors';
+# with NFACTOR increased to 32, it's impractical to test exceeding that
 }
 
 my $pa = rfits("lib/PDL/Demos/m51.fits");

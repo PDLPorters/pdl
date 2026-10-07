@@ -190,7 +190,7 @@
 #endif
 /*}}}*/
 
-#define NFACTOR	11
+#define NFACTOR	32
 #define REALFIX       	long double
 
 /*
