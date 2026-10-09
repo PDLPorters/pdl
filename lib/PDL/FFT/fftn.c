@@ -200,6 +200,47 @@
 #define Re_Data(i)	Re[i]
 #define Im_Data(i)	Im[i]
 
+static char *calc_dim(size_t *ndim, const size_t dims [], size_t *nTotal)
+{
+   /*
+    * tally the number of elements in the data array
+    * and determine the number of dimensions
+    */
+   *nTotal = 1;
+   if (*ndim)
+     {
+	if (dims != NULL)
+	  {
+	     int i;
+	     /* number of dimensions was specified */
+	     for (i = 0; i < *ndim; i++)
+	       {
+		  if (dims [i] <= 0) goto Dimension_Error;
+		  *nTotal *= dims [i];
+	       }
+	  }
+	else
+	  *nTotal *= *ndim;
+     }
+   else
+     {
+	int i;
+	/* determine # of dimensions from zero-terminated list */
+	if (dims == NULL) goto Dimension_Error;
+	for (*ndim = i = 0; dims [i]; i++)
+	  {
+	     if (dims [i] <= 0)
+	       goto Dimension_Error;
+	     *nTotal *= dims [i];
+	     *ndim += 1;
+	  }
+     }
+   return NULL;
+
+   Dimension_Error:
+   return "dimension error";
+}
+
 /* return the number of factors */
 static int
 factorize (int nPass, int * kt, int *factor, int bufsiz)
@@ -267,7 +308,6 @@ factorize (int nPass, int * kt, int *factor, int bufsiz)
 }
 
 # define FFTN		FFT_CONCAT(fftn, FFT_SUFFIX) /* maybe trailing [fl] */
-# define FFTNS		FFT_STR(FFTN)	/* name for error message */
 # define FFTRADIX	FFT_CONCAT(fftradix, FFT_SUFFIX) /* maybe trailing [fl] */
 # define FFTRADIXS	FFT_STR(FFTRADIX)	/* name for error message */
 
@@ -1009,42 +1049,11 @@ FFTN (size_t ndim,
       REAL scaling)
 {
    size_t nTotal;
+   char *ret = calc_dim(&ndim, dims, &nTotal);
+   if (ret)
+      return ret;
+
    int maxFactors, maxPerm;
-
-   /*
-    * tally the number of elements in the data array
-    * and determine the number of dimensions
-    */
-   nTotal = 1;
-   if (ndim)
-     {
-	if (dims != NULL)
-	  {
-	     int i;
-	     /* number of dimensions was specified */
-	     for (i = 0; i < ndim; i++)
-	       {
-		  if (dims [i] <= 0) goto Dimension_Error;
-		  nTotal *= dims [i];
-	       }
-	  }
-	else
-	  nTotal *= ndim;
-     }
-   else
-     {
-	int i;
-	/* determine # of dimensions from zero-terminated list */
-	if (dims == NULL) goto Dimension_Error;
-	for (ndim = i = 0; dims [i]; i++)
-	  {
-	     if (dims [i] <= 0)
-	       goto Dimension_Error;
-	     nTotal *= dims [i];
-	     ndim++;
-	  }
-     }
-
    /* determine maximum number of factors and permuations */
 #if 1
    /*
@@ -1111,9 +1120,6 @@ FFTN (size_t ndim,
 	  }
      }
    return NULL;
-
-   Dimension_Error:
-   return "Error: " FFTNS "() - dimension error\n";
 }
 #endif	/* _FFTN_C */
 /*----------------------- end-of-file (C source) -----------------------*/
