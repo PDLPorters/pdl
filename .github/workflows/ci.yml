@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        container: ['i386/perl:5.38']
+        container: ['i386/perl:stable']
     steps:
       - uses: actions/checkout@v4
       - name: 32-bit CI
