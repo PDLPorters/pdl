@@ -202,109 +202,120 @@
 
 static char *calc_dim(size_t *ndim, const size_t dims [], size_t *nTotal)
 {
-   /*
-    * tally the number of elements in the data array
-    * and determine the number of dimensions
-    */
-   *nTotal = 1;
-   if (*ndim)
-     {
-	if (dims != NULL)
-	  {
-	     int i;
-	     /* number of dimensions was specified */
-	     for (i = 0; i < *ndim; i++)
-	       {
-		  if (dims [i] <= 0) goto Dimension_Error;
-		  *nTotal *= dims [i];
-	       }
-	  }
-	else
-	  *nTotal *= *ndim;
-     }
-   else
-     {
-	int i;
-	/* determine # of dimensions from zero-terminated list */
-	if (dims == NULL) goto Dimension_Error;
-	for (*ndim = i = 0; dims [i]; i++)
-	  {
-	     if (dims [i] <= 0)
-	       goto Dimension_Error;
-	     *nTotal *= dims [i];
-	     *ndim += 1;
-	  }
-     }
-   return NULL;
+  /*
+   * tally the number of elements in the data array
+   * and determine the number of dimensions
+   */
+  *nTotal = 1;
+  if (*ndim) {
+    if (dims != NULL) {
+      int i;
+      /* number of dimensions was specified */
+      for (i = 0; i < *ndim; i++) {
+        if (dims [i] <= 0) goto Dimension_Error;
+        *nTotal *= dims [i];
+      }
+    } else
+      *nTotal *= *ndim;
+  } else {
+    int i;
+    /* determine # of dimensions from zero-terminated list */
+    if (dims == NULL) goto Dimension_Error;
+    for (*ndim = i = 0; dims [i]; i++) {
+      if (dims [i] <= 0)
+        goto Dimension_Error;
+      *nTotal *= dims [i];
+      *ndim += 1;
+    }
+  }
+  return NULL;
 
-   Dimension_Error:
-   return "dimension error";
+  Dimension_Error:
+  return "dimension error";
+}
+
+static char *calc_factor_perms(
+  size_t ndim, const size_t dims [], size_t nTotal,
+  int *maxFactors, int *maxPerm
+)
+{
+  /* determine maximum number of factors and permutations */
+#if 1
+  /*
+   * follow John Beale's example, just use the largest dimension and don't
+   * worry about excess allocation.  May be someone else will do it?
+   */
+  if (dims != NULL) {
+    int i;
+    for (*maxFactors = *maxPerm = 1, i = 0; i < ndim; i++) {
+      if (dims [i] > *maxFactors) *maxFactors = dims [i];
+      if (dims [i] > *maxPerm) *maxPerm = dims [i];
+    }
+  } else {
+    *maxFactors = *maxPerm = nTotal;
+  }
+#else
+  /* use the constants used in the original Fortran code */
+  *maxFactors = 23;
+  *maxPerm = 209;
+#endif
+  return NULL;
 }
 
 /* return the number of factors */
 static int
 factorize (int nPass, int * kt, int *factor, int bufsiz)
 {
-   int nFactor = 0;
-   int j, jj;
-
-   *kt = 0;
-   /* determine the factors of n */
-   while ((nPass % 16) == 0)	/* factors of 4 */
-     {
-	if (nFactor >= bufsiz) return nFactor+1;
-	factor [nFactor++] = 4;
-	nPass /= 16;
-     }
-   j = 3; jj = 9;		/* factors of 3, 5, 7, ... */
-   do {
-      while ((nPass % jj) == 0)
-	{
-	   if (nFactor >= bufsiz) return nFactor+1;
-	   factor [nFactor++] = j;
-	   nPass /= jj;
-	}
-      j += 2;
-      jj = j * j;
-   } while (jj <= nPass);
-   if (nPass <= 4)
-     {
-	*kt = nFactor;
-	if (nFactor >= bufsiz) return nFactor+1;
-	factor [nFactor] = nPass;
-	if (nPass != 1)
-	  nFactor++;
-     }
-   else
-     {
-	if (nPass - (nPass / 4 << 2) == 0)
-	  {
-	     if (nFactor >= bufsiz) return nFactor+1;
-	     factor [nFactor++] = 2;
-	     nPass /= 4;
-	  }
-	*kt = nFactor;
-	j = 2;
-	do {
-	   if ((nPass % j) == 0)
-	     {
-		if (nFactor >= bufsiz) return nFactor+1;
-		factor [nFactor++] = j;
-		nPass /= j;
-	     }
-	   j = ((j + 1) / 2 << 1) + 1;
-	} while (j <= nPass);
-     }
-   if (*kt)
-     {
-	j = *kt;
-	do {
-	  if (nFactor >= bufsiz) return nFactor+1;
-	  factor [nFactor++] = factor [--j];
-	} while (j);
-     }
-
-   return nFactor;
+  int nFactor = 0;
+  int j, jj;
+  *kt = 0;
+  /* determine the factors of n */
+  while ((nPass % 16) == 0) {	/* factors of 4 */
+    if (nFactor >= bufsiz) return nFactor+1;
+    factor [nFactor++] = 4;
+    nPass /= 16;
+  }
+  j = 3; jj = 9;		/* factors of 3, 5, 7, ... */
+  do {
+    while ((nPass % jj) == 0) {
+      if (nFactor >= bufsiz) return nFactor+1;
+      factor [nFactor++] = j;
+      nPass /= jj;
+    }
+    j += 2;
+    jj = j * j;
+  } while (jj <= nPass);
+  if (nPass <= 4) {
+    *kt = nFactor;
+    if (nFactor >= bufsiz) return nFactor+1;
+    factor [nFactor] = nPass;
+    if (nPass != 1)
+      nFactor++;
+  } else {
+    if (nPass - (nPass / 4 << 2) == 0) {
+      if (nFactor >= bufsiz) return nFactor+1;
+      factor [nFactor++] = 2;
+      nPass /= 4;
+    }
+    *kt = nFactor;
+    j = 2;
+    do {
+      if ((nPass % j) == 0) {
+        if (nFactor >= bufsiz) return nFactor+1;
+        factor [nFactor++] = j;
+        nPass /= j;
+      }
+      j = ((j + 1) / 2 << 1) + 1;
+    } while (j <= nPass);
+  }
+  if (*kt) {
+    j = *kt;
+    do {
+      if (nFactor >= bufsiz) return nFactor+1;
+      factor [nFactor++] = factor [--j];
+    } while (j);
+  }
+  return nFactor;
 }
 
 # define FFTN		FFT_CONCAT(fftn, FFT_SUFFIX) /* maybe trailing [fl] */
@@ -1054,30 +1065,9 @@ FFTN (size_t ndim,
       return ret;
 
    int maxFactors, maxPerm;
-   /* determine maximum number of factors and permuations */
-#if 1
-   /*
-    * follow John Beale's example, just use the largest dimension and don't
-    * worry about excess allocation.  May be someone else will do it?
-    */
-   if (dims != NULL)
-     {
-	int i;
-	for (maxFactors = maxPerm = 1, i = 0; i < ndim; i++)
-	  {
-	     if (dims [i] > maxFactors) maxFactors = dims [i];
-	     if (dims [i] > maxPerm) maxPerm = dims [i];
-	  }
-     }
-   else
-     {
-	maxFactors = maxPerm = nTotal;
-     }
-#else
-   /* use the constants used in the original Fortran code */
-   maxFactors = 23;
-   maxPerm = 209;
-#endif
+   ret = calc_factor_perms(ndim, dims, nTotal, &maxFactors, &maxPerm);
+   if (ret)
+      return ret;
    /* loop over the dimensions: */
    if (dims != NULL)
      {
