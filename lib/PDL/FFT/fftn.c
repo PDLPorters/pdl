@@ -55,7 +55,7 @@
  *		 size_t nSpan, int iSign, size_t maxFactors,
  *		 size_t maxPerm);
  *
- * RE and IM hold the real and imaginary components of the data, and
+ * Re and Im hold the real and imaginary components of the data, and
  * return the resulting real and imaginary Fourier coefficients.
  * Multidimensional data *must* be allocated contiguously.  There is
  * no limit on the number of dimensions.
@@ -267,7 +267,6 @@ static int
 factorize (int nPass, int * kt, int *factor, int bufsiz)
 {
   int nFactor = 0;
-  int j, jj;
   *kt = 0;
   /* determine the factors of n */
   while ((nPass % 16) == 0) {	/* factors of 4 */
@@ -275,7 +274,7 @@ factorize (int nPass, int * kt, int *factor, int bufsiz)
     factor [nFactor++] = 4;
     nPass /= 16;
   }
-  j = 3; jj = 9;		/* factors of 3, 5, 7, ... */
+  int j = 3, jj = 9;		/* factors of 3, 5, 7, ... */
   do {
     while ((nPass % jj) == 0) {
       if (nFactor >= bufsiz) return nFactor+1;
@@ -378,29 +377,25 @@ FFTRADIX (REAL Re [],
     return v; \
   } while (0)
 #endif
-#ifndef FFTRADIX_MALLOC
-#define FFTRADIX_MALLOC(t, p, n) \
-  do { p = malloc(sizeof(t) * n); if (!p) FFTRADIX_RETURN( \
-    "Error: " FFTRADIXS "() - insufficient memory." \
-  ); } while (0)
-#endif
    if (nPass < 2)
      return NULL;
 
-   int ii, nFactor, factor[NFACTOR], kspan, ispan, inc;
-   int j, jc, jf, jj, k, k1, k3, kk, kt, nn, ns, nt;
+   int nFactor, factor[NFACTOR];
 
-   REALFIX radf;
-   REALFIX c1, c2, c3, cd;
-   REALFIX s1, s2, s3, sd;
-
-   REALFIX *Rtmp=NULL, *Itmp=NULL, *Cos=NULL, *Sin=NULL;
-   int *Perm=NULL;
+#ifndef FFTRADIX_MALLOC
+#define FFTRADIX_MALLOC(t, p, n) \
+  t *p = NULL; \
+  p = malloc(sizeof(t) * n);
+#endif
    FFTRADIX_MALLOC(REALFIX, Rtmp, maxFactors); /* temp space for real part */
    FFTRADIX_MALLOC(REALFIX, Itmp, maxFactors); /* temp space for imag part */
    FFTRADIX_MALLOC(REALFIX, Cos, maxFactors); /* Cosine values */
    FFTRADIX_MALLOC(REALFIX, Sin, maxFactors); /* Sine values */
    FFTRADIX_MALLOC(int, Perm, maxPerm);
+#undef FFTRADIX_MALLOC
+  if (!Rtmp || !Itmp || !Cos || !Sin || !Perm) FFTRADIX_RETURN( \
+    "Error: " FFTRADIXS "() - insufficient memory." \
+  );
 
 #ifndef FFT_RADIX4
    REALFIX s60 = SIN60;		/* sin(60 deg) */
@@ -409,21 +404,6 @@ FFTRADIX (REAL Re [],
 #endif
    REALFIX pi2 = M_PI;		/* use PI first, 2 PI later */
 
-   /* gcc complains about k3 being uninitialized, but I can't find out where
-    * or why ... it looks okay to me.
-    *
-    * initialize to make gcc happy
-    */
-   k3 = 0;
-
-   /* gcc complains about c2, c3, s2,s3 being uninitialized, but they're
-    * only used for the radix 4 case and only AFTER the (s1 == 0.0) pass
-    * through the loop at which point they will have been calculated.
-    *
-    * initialize to make gcc happy
-    */
-   c2 = c3 = s2 = s3 = 0.0;
-
    /* Parameter adjustments, was fortran so fix zero-offset */
    Re--;
    Im--;
@@ -431,7 +411,7 @@ FFTRADIX (REAL Re [],
    /*
     * Function Body
     */
-   inc = iSign;
+   int inc = iSign;
    if (iSign < 0)
      {
 #ifndef FFT_RADIX4
@@ -443,19 +423,20 @@ FFTRADIX (REAL Re [],
      }
 
    /* adjust for strange increments */
-   nt = inc * nTotal;
-   ns = inc * nSpan;
-   kspan = ns;
+   int nt = inc * nTotal;
+   int ns = inc * nSpan;
+   int kspan = ns;
 
-   nn = nt - inc;
-   jc = ns / nPass;
-   radf = pi2 * (double) jc;
+   int nn = nt - inc;
+   int jc = ns / nPass;
+   REALFIX radf = pi2 * (double) jc;
    pi2 *= 2.0;			/* use 2 PI from here on */
 
-   ii = 0;
-   jf = 0;
+   int ii = 0;
+   int jf = 0;
    /* determine the factors of n */
 
+   int kt;
    nFactor = factorize (nPass, &kt, factor, NFACTOR);
    /* test that nFactors is in range */
    if (nFactor > NFACTOR)
@@ -465,18 +446,18 @@ FFTRADIX (REAL Re [],
 
    /* compute fourier transform */
    for (;;) {
-      sd = radf / (double) kspan;
-      cd = sin (sd);
+      REALFIX sd = radf / (double) kspan;
+      REALFIX cd = sin (sd);
       cd = 2.0 * cd * cd;
       sd = sin (sd + sd);
-      kk = 1;
+      int kk = 1;
       ii++;
 
       switch (factor [ii - 1]) {
        case 2:
 	 /* transform for factor of 2 (including rotation factor) */
 	 kspan /= 2;
-	 k1 = kspan + 2;
+	 int k1 = kspan + 2;
 	 do {
 	    do {
 	       REALFIX tmpr;
@@ -499,8 +480,8 @@ FFTRADIX (REAL Re [],
 	 do {
 	    int k2;
 
-	    c1 = 1.0 - cd;
-	    s1 = sd;
+	    REALFIX c1 = 1.0 - cd;
+	    REALFIX s1 = sd;
 	    do {
 	       REALFIX tmp;
 	       do {
@@ -533,22 +514,23 @@ FFTRADIX (REAL Re [],
 	 } while (kk <= jc + jc);
 	 break;
 
-       case 4:			/* transform for factor of 4 */
-	 ispan = kspan;
+       case 4: {		/* transform for factor of 4 */
+	 int ispan = kspan;
 	 kspan /= 4;
 
 	 do {
-	    c1 = 1.0;
-	    s1 = 0.0;
+	    REALFIX c1 = 1.0;
+	    REALFIX s1 = 0.0;
+	    REALFIX c2 = 0.0, c3 = 0.0, s2 = 0.0, s3 = 0.0;
 	    do {
 	       do {
 		  REALFIX ajm, ajp, akm, akp;
 		  REALFIX bjm, bjp, bkm, bkp;
 		  int k2;
 
-		  k1 = kk + kspan;
+		  int k1 = kk + kspan;
 		  k2 = k1 + kspan;
-		  k3 = k2 + kspan;
+		  int k3 = k2 + kspan;
 		  akp = Re_Data (kk) + Re_Data (k2);
 		  akm = Re_Data (kk) - Re_Data (k2);
 
@@ -618,15 +600,16 @@ FFTRADIX (REAL Re [],
 	 if (kspan == jc)
 	   goto Permute_Results;	/* exit infinite loop */
 	 break;
+       }
 
-       default:
+       default: {
 	 /* transform for odd factors */
 #ifdef FFT_RADIX4
 	 FFTRADIX_RETURN("Error: " FFTRADIXS "(): compiled for radix 2/4 only\n");
 	 break;
 #else	/* FFT_RADIX4 */
-	 ispan = kspan;
-	 k = factor [ii - 1];
+	 int ispan = kspan;
+	 int k = factor [ii - 1];
 	 kspan /= factor [ii - 1];
 
 	 switch (factor [ii - 1]) {
@@ -637,7 +620,7 @@ FFTRADIX (REAL Re [],
 		  REALFIX bj, tmpi;
 		  int k2;
 
-		  k1 = kk + kspan;
+		  int k1 = kk + kspan;
 		  k2 = k1 + kspan;
 		  tmpr = Re_Data (kk);
 		  tmpi = Im_Data (kk);
@@ -659,18 +642,18 @@ FFTRADIX (REAL Re [],
 	    } while (kk <= kspan);
 	    break;
 
-	  case 5:	/* transform for factor of 5 (optional code) */
-	    c2 = c72 * c72 - s72 * s72;
-	    s2 = 2.0 * c72 * s72;
+	  case 5: {	/* transform for factor of 5 (optional code) */
+	    REALFIX c2 = c72 * c72 - s72 * s72;
+	    REALFIX s2 = 2.0 * c72 * s72;
 	    do {
 	       do {
 		  REALFIX aa, aj, ak, ajm, ajp, akm, akp;
 		  REALFIX bb, bj, bk, bjm, bjp, bkm, bkp;
 		  int k2, k4;
 
-		  k1 = kk + kspan;
+		  int k1 = kk + kspan;
 		  k2 = k1 + kspan;
-		  k3 = k2 + kspan;
+		  int k3 = k2 + kspan;
 		  k4 = k3 + kspan;
 		  akp = Re_Data (k1) + Re_Data (k4);
 		  akm = Re_Data (k1) - Re_Data (k4);
@@ -705,20 +688,21 @@ FFTRADIX (REAL Re [],
 	       kk -= nn;
 	    } while (kk <= kspan);
 	    break;
+	  }
 
 	  default:
 	    k = factor [ii - 1];
 	    if (jf != k)
 	      {
 		 jf = k;
-		 s1 = pi2 / (double) jf;
-		 c1 = cos (s1);
+		 REALFIX s1 = pi2 / (double) jf;
+		 REALFIX c1 = cos (s1);
 		 s1 = sin (s1);
 		 if (jf > maxFactors)
                    FFTRADIX_RETURN("Error: " FFTRADIXS "() - exceeded number of factors\n");
 		 Cos [jf - 1] = 1.0;
 		 Sin [jf - 1] = 0.0;
-		 j = 1;
+		 int j = 1;
 		 do {
 		    Cos [j - 1] = Cos [k - 1] * c1 + Sin [k - 1] * s1;
 		    Sin [j - 1] = Cos [k - 1] * s1 - Sin [k - 1] * c1;
@@ -737,9 +721,9 @@ FFTRADIX (REAL Re [],
 		  aa = ak = Re_Data (kk);
 		  bb = bk = Im_Data (kk);
 
-		  k1 = kk;
+		  int k1 = kk;
 		  k2 = kk + ispan;
-		  j = 1;
+		  int j = 1;
 		  k1 += kspan;
 		  do {
 		     k2 -= kspan;
@@ -765,10 +749,10 @@ FFTRADIX (REAL Re [],
 
 		     k1 += kspan;
 		     k2 -= kspan;
-		     jj = j;
+		     int jj = j;
 		     ak = aa;
 		     bk = bb;
-		     k = 1;
+		     int k = 1;
 		     do {
 			ak += Rtmp [k] * Cos [jj - 1];
 			bk += Itmp [k] * Cos [jj - 1];
@@ -798,11 +782,11 @@ FFTRADIX (REAL Re [],
 	   goto Permute_Results;	/* exit infinite loop */
 	 kk = jc + 1;
 	 do {
-	    c2 = 1.0 - cd;
-	    s1 = sd;
+	    REALFIX c2 = 1.0 - cd;
+	    REALFIX s1 = sd;
 	    do {
-	       c1 = c2;
-	       s2 = s1;
+	       REALFIX c1 = c2;
+	       REALFIX s2 = s1;
 	       kk += kspan;
 	       do {
 		  REALFIX tmp;
@@ -829,6 +813,7 @@ FFTRADIX (REAL Re [],
 	 } while (kk <= jc + jc);
 	 break;
 #endif	/* FFT_RADIX4 */
+       }
       }
    }
 
@@ -838,23 +823,21 @@ Permute_Results:
    Perm [0] = ns;
    if (kt)
      {
-	int k2;
-
-	k = kt + kt + 1;
+	int k = kt + kt + 1;
 	if (k > nFactor)
 	  k--;
 	Perm [k] = jc;
-	j = 1;
+	int j = 1;
 	do {
 	   Perm [j] = Perm [j - 1] / factor [j - 1];
 	   Perm [k - 1] = Perm [k] * factor [j - 1];
 	   j++;
 	   k--;
 	} while (j < k);
-	k3 = Perm [k];
+	int k3 = Perm [k];
 	kspan = Perm [1];
-	kk = jc + 1;
-	k2 = kspan + 1;
+	int kk = jc + 1;
+	int k2 = kspan + 1;
 	j = 1;
 	if (nPass != nTotal)
 	  {
@@ -930,10 +913,10 @@ Permute_Single:
 
    if ((kt << 1) + 1 >= nFactor)
      FFTRADIX_RETURN(NULL);
-   ispan = Perm [kt];
+   int ispan = Perm [kt];
 
    /* permutation for square-free factors of n */
-   j = nFactor - kt;
+   int j = nFactor - kt;
    factor [j] = 1;
    do {
       factor [j - 1] *= factor [j];
@@ -944,13 +927,11 @@ Permute_Single:
    if (nn > maxPerm)
      FFTRADIX_RETURN("Error: " FFTRADIXS "() - exceeded number of permutations\n");
 
-   j = jj = 0;
+   int jj = j = 0;
    for (;;) {
-      int k2;
-
-      k = kt + 1;
-      k2 = factor [kt - 1];
-      kk = factor [k - 1];
+      int k = kt + 1;
+      int k2 = factor [kt - 1];
+      int kk = factor [k - 1];
       j++;
       if (j > nn)
 	break;				/* exit infinite loop */
@@ -966,14 +947,16 @@ Permute_Single:
    }
    /* determine the permutation cycles of length greater than 1 */
    j = 0;
+   int k3;
    for (;;) {
+      int kk;
       do {
 	 kk = Perm [j++];
       } while (kk < 0);
       if (kk != j)
 	{
 	   do {
-	      k = kk;
+	      int k = kk;
 	      kk = Perm [k - 1];
 	      Perm [k - 1] = -kk;
 	   } while (kk != j);
@@ -993,7 +976,7 @@ Permute_Single:
    for (;;) {
       j = k3 + 1;
       nt -= ispan;
-      ii = nt - inc + 1;
+      int ii = nt - inc + 1;
       if (nt < 0)
 	break;			/* exit infinite loop */
       do {
@@ -1007,10 +990,10 @@ Permute_Single:
 	    if (jj < maxFactors) kspan = jj; else kspan = maxFactors;
 
 	    jj -= kspan;
-	    k = Perm [j - 1];
-	    kk = jc * k + ii + jj;
+	    int k = Perm [j - 1];
+	    int kk = jc * k + ii + jj;
 
-	    k1 = kk + kspan;
+	    int k1 = kk + kspan;
 	    k2 = 0;
 	    do {
 	       Rtmp [k2] = Re_Data (k1);
@@ -1045,12 +1028,8 @@ Permute_Single:
    }
    FFTRADIX_RETURN(NULL);			/* exit point here */
 #undef FFTRADIX_RETURN
-#undef FFTRADIX_MALLOC
 }
 
-/*
- *
- */
 char *
 FFTN (size_t ndim,
       const size_t dims [],
@@ -1059,57 +1038,48 @@ FFTN (size_t ndim,
       int iSign,
       REAL scaling)
 {
-   size_t nTotal;
-   char *ret = calc_dim(&ndim, dims, &nTotal);
-   if (ret)
+  size_t nTotal;
+  char *ret = calc_dim(&ndim, dims, &nTotal);
+  if (ret)
+    return ret;
+
+  int maxFactors, maxPerm;
+  ret = calc_factor_perms(ndim, dims, nTotal, &maxFactors, &maxPerm);
+  if (ret)
+    return ret;
+  /* loop over the dimensions: */
+  if (dims != NULL) {
+    size_t nSpan = 1;
+    int i;
+    for (i = 0; i < ndim; i++) {
+      nSpan *= dims [i];
+      char *ret = FFTRADIX (Re, Im, nTotal, dims [i], nSpan, iSign,
+                      maxFactors, maxPerm);
+      /* exit, clean-up already done */
+      if (ret)
+        return ret;
+    }
+  } else {
+    char *ret = FFTRADIX (Re, Im, nTotal, nTotal, nTotal, iSign,
+                    maxFactors, maxPerm);
+    /* exit, clean-up already done */
+    if (ret)
       return ret;
+  }
 
-   int maxFactors, maxPerm;
-   ret = calc_factor_perms(ndim, dims, nTotal, &maxFactors, &maxPerm);
-   if (ret)
-      return ret;
-   /* loop over the dimensions: */
-   if (dims != NULL)
-     {
-	size_t nSpan = 1;
-	int i;
-
-	for (i = 0; i < ndim; i++)
-	  {
-	     nSpan *= dims [i];
-	     char *ret = FFTRADIX (Re, Im, nTotal, dims [i], nSpan, iSign,
-			     maxFactors, maxPerm);
-	     /* exit, clean-up already done */
-	     if (ret)
-	       return ret;
-          }
-     }
-   else
-     {
-	char *ret = FFTRADIX (Re, Im, nTotal, nTotal, nTotal, iSign,
-			maxFactors, maxPerm);
-	/* exit, clean-up already done */
-	if (ret)
-	  return ret;
-     }
-
-   /* Divide through by the normalizing constant: */
-   if (scaling && scaling != 1.0)
-     {
-	int i;
-
-	if (iSign < 0) iSign = -iSign;
-	if (scaling < 0.0)
-	  scaling = (scaling < -1.0) ? sqrt (nTotal) : nTotal;
-
-	scaling = 1.0 / scaling;	/* multiply is often faster */
-	for (i = 0; i < nTotal; i += iSign)
-	  {
-	     Re_Data (i) *= scaling;
-	     Im_Data (i) *= scaling;
-	  }
-     }
-   return NULL;
+  /* Divide through by the normalizing constant: */
+  if (scaling && scaling != 1.0) {
+    int i;
+    if (iSign < 0) iSign = -iSign;
+    if (scaling < 0.0)
+      scaling = (scaling < -1.0) ? sqrt (nTotal) : nTotal;
+    scaling = 1.0 / scaling;	/* multiply is often faster */
+    for (i = 0; i < nTotal; i += iSign) {
+      Re_Data (i) *= scaling;
+      Im_Data (i) *= scaling;
+    }
+  }
+  return NULL;
 }
 #endif	/* _FFTN_C */
 /*----------------------- end-of-file (C source) -----------------------*/
