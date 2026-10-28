@@ -377,656 +377,594 @@ FFTRADIX (REAL Re [],
     return v; \
   } while (0)
 #endif
-   if (nPass < 2)
-     return NULL;
+  if (nPass < 2)
+    return NULL;
 
-   int nFactor, factor[NFACTOR];
+  int nFactor, factor[NFACTOR];
 
 #ifndef FFTRADIX_MALLOC
 #define FFTRADIX_MALLOC(t, p, n) \
-  t *p = NULL; \
-  p = malloc(sizeof(t) * n);
+  t *p = malloc(sizeof(t) * n);
 #endif
-   FFTRADIX_MALLOC(REALFIX, Rtmp, maxFactors); /* temp space for real part */
-   FFTRADIX_MALLOC(REALFIX, Itmp, maxFactors); /* temp space for imag part */
-   FFTRADIX_MALLOC(REALFIX, Cos, maxFactors); /* Cosine values */
-   FFTRADIX_MALLOC(REALFIX, Sin, maxFactors); /* Sine values */
-   FFTRADIX_MALLOC(int, Perm, maxPerm);
+  FFTRADIX_MALLOC(REALFIX, Rtmp, maxFactors); /* temp space for real part */
+  FFTRADIX_MALLOC(REALFIX, Itmp, maxFactors); /* temp space for imag part */
+  FFTRADIX_MALLOC(REALFIX, Cos, maxFactors); /* Cosine values */
+  FFTRADIX_MALLOC(REALFIX, Sin, maxFactors); /* Sine values */
+  FFTRADIX_MALLOC(int, Perm, maxPerm);
 #undef FFTRADIX_MALLOC
   if (!Rtmp || !Itmp || !Cos || !Sin || !Perm) FFTRADIX_RETURN( \
     "Error: " FFTRADIXS "() - insufficient memory." \
   );
 
 #ifndef FFT_RADIX4
-   REALFIX s60 = SIN60;		/* sin(60 deg) */
-   REALFIX s72 = SIN72;		/* sin(72 deg) */
-   REALFIX c72 = COS72;		/* cos(72 deg) */
+  REALFIX s60 = SIN60;		/* sin(60 deg) */
+  REALFIX s72 = SIN72;		/* sin(72 deg) */
+  REALFIX c72 = COS72;		/* cos(72 deg) */
 #endif
-   REALFIX pi2 = M_PI;		/* use PI first, 2 PI later */
+  REALFIX pi2 = M_PI;		/* use PI first, 2 PI later */
 
-   /* Parameter adjustments, was fortran so fix zero-offset */
-   Re--;
-   Im--;
+  /* Parameter adjustments, was fortran so fix zero-offset */
+  Re--;
+  Im--;
 
-   /*
-    * Function Body
-    */
-   int inc = iSign;
-   if (iSign < 0)
-     {
+  /*
+   * Function Body
+   */
+  int inc = iSign;
+  if (iSign < 0) {
 #ifndef FFT_RADIX4
-	s60 = -s60;
-	s72 = -s72;
+    s60 = -s60;
+    s72 = -s72;
 #endif
-	pi2 = -pi2;
-	inc = -inc;		/* absolute value */
-     }
+    pi2 = -pi2;
+    inc = -inc;		/* absolute value */
+  }
 
-   /* adjust for strange increments */
-   int nt = inc * nTotal;
-   int ns = inc * nSpan;
-   int kspan = ns;
+  /* adjust for strange increments */
+  int nt = inc * nTotal;
+  int ns = inc * nSpan;
+  int kspan = ns;
 
-   int nn = nt - inc;
-   int jc = ns / nPass;
-   REALFIX radf = pi2 * (double) jc;
-   pi2 *= 2.0;			/* use 2 PI from here on */
+  int nn = nt - inc;
+  int jc = ns / nPass;
+  REALFIX radf = pi2 * (double) jc;
+  pi2 *= 2.0;			/* use 2 PI from here on */
 
-   int ii = 0;
-   int jf = 0;
-   /* determine the factors of n */
+  /* determine the factors of n */
+  int kt;
+  nFactor = factorize (nPass, &kt, factor, NFACTOR);
+  /* test that nFactors is in range */
+  if (nFactor > NFACTOR) {
+    FFTRADIX_RETURN("Error: " FFTRADIXS "() - exceeded number of factors\n");
+  }
 
-   int kt;
-   nFactor = factorize (nPass, &kt, factor, NFACTOR);
-   /* test that nFactors is in range */
-   if (nFactor > NFACTOR)
-     {
-        FFTRADIX_RETURN("Error: " FFTRADIXS "() - exceeded number of factors\n");
-     }
+  int ii = 0;
+  int jf = 0;
+  /* compute fourier transform */
+  for (;; ii++) {
+    REALFIX sd = radf / (double) kspan;
+    REALFIX cd = sin (sd);
+    cd = 2.0 * cd * cd;
+    sd = sin (sd + sd);
+    int kk = 1;
 
-   /* compute fourier transform */
-   for (;;) {
-      REALFIX sd = radf / (double) kspan;
-      REALFIX cd = sin (sd);
-      cd = 2.0 * cd * cd;
-      sd = sin (sd + sd);
-      int kk = 1;
-      ii++;
+    switch (factor [ii]) {
+      case 2:
+        /* transform for factor of 2 (including rotation factor) */
+        kspan /= 2;
+        int k1 = kspan + 2;
+        do {
+          do {
+            int k2 = kk + kspan;
+            REALFIX tmpr = Re_Data (k2);
+            REALFIX tmpi = Im_Data (k2);
+            Re_Data (k2) = Re_Data (kk) - tmpr;
+            Im_Data (k2) = Im_Data (kk) - tmpi;
+            Re_Data (kk) += tmpr;
+            Im_Data (kk) += tmpi;
+            kk = k2 + kspan;
+          } while (kk <= nn);
+          kk -= nn;
+        } while (kk <= jc);
+        if (kk > kspan)
+          goto Permute_Results;	/* exit infinite loop */
+        do {
+          int k2;
+          REALFIX c1 = 1.0 - cd;
+          REALFIX s1 = sd;
+          do {
+            do {
+              do {
+                k2 = kk + kspan;
+                REALFIX tmpr = Re_Data (kk) - Re_Data (k2);
+                REALFIX tmpi = Im_Data (kk) - Im_Data (k2);
+                Re_Data (kk) += Re_Data (k2);
+                Im_Data (kk) += Im_Data (k2);
+                Re_Data (k2) = c1 * tmpr - s1 * tmpi;
+                Im_Data (k2) = s1 * tmpr + c1 * tmpi;
+                kk = k2 + kspan;
+              } while (kk < nt);
+              k2 = kk - nt;
+              c1 = -c1;
+              kk = k1 - k2;
+            } while (kk > k2);
+            REALFIX tmp = c1 - (cd * c1 + sd * s1);
+            s1 = sd * c1 - cd * s1 + s1;
+            c1 = 2.0 - (tmp * tmp + s1 * s1);
+            s1 *= c1;
+            c1 *= tmp;
+            kk += jc;
+          } while (kk < k2);
+          k1 += (inc + inc);
+          kk = (k1 - kspan) / 2 + jc;
+        } while (kk <= jc + jc);
+        break;
 
-      switch (factor [ii - 1]) {
-       case 2:
-	 /* transform for factor of 2 (including rotation factor) */
-	 kspan /= 2;
-	 int k1 = kspan + 2;
-	 do {
-	    do {
-	       REALFIX tmpr;
-	       REALFIX tmpi;
-	       int k2;
+      case 4: {		/* transform for factor of 4 */
+        int ispan = kspan;
+        kspan /= 4;
 
-	       k2 = kk + kspan;
-	       tmpr = Re_Data (k2);
-	       tmpi = Im_Data (k2);
-	       Re_Data (k2) = Re_Data (kk) - tmpr;
-	       Im_Data (k2) = Im_Data (kk) - tmpi;
-	       Re_Data (kk) += tmpr;
-	       Im_Data (kk) += tmpi;
-	       kk = k2 + kspan;
-	    } while (kk <= nn);
-	    kk -= nn;
-	 } while (kk <= jc);
-	 if (kk > kspan)
-	   goto Permute_Results;	/* exit infinite loop */
-	 do {
-	    int k2;
+        do {
+          REALFIX c1 = 1.0;
+          REALFIX s1 = 0.0;
+          REALFIX c2 = 0.0, c3 = 0.0, s2 = 0.0, s3 = 0.0;
+          do {
+            do {
+              int k1 = kk + kspan;
+              int k2 = k1 + kspan;
+              int k3 = k2 + kspan;
+              REALFIX akp = Re_Data (kk) + Re_Data (k2);
+              REALFIX akm = Re_Data (kk) - Re_Data (k2);
+              REALFIX ajp = Re_Data (k1) + Re_Data (k3);
+              REALFIX ajm = Re_Data (k1) - Re_Data (k3);
+              REALFIX bkp = Im_Data (kk) + Im_Data (k2);
+              REALFIX bkm = Im_Data (kk) - Im_Data (k2);
+              REALFIX bjp = Im_Data (k1) + Im_Data (k3);
+              REALFIX bjm = Im_Data (k1) - Im_Data (k3);
+              Re_Data (kk) = akp + ajp;
+              Im_Data (kk) = bkp + bjp;
+              ajp = akp - ajp;
+              bjp = bkp - bjp;
+              if (iSign < 0) {
+                akp = akm + bjm;
+                bkp = bkm - ajm;
+                akm -= bjm;
+                bkm += ajm;
+              } else {
+                akp = akm - bjm;
+                bkp = bkm + ajm;
+                akm += bjm;
+                bkm -= ajm;
+              }
+              /* avoid useless multiplies */
+              if (s1 == 0.0) {
+                Re_Data (k1) = akp;
+                Re_Data (k2) = ajp;
+                Re_Data (k3) = akm;
+                Im_Data (k1) = bkp;
+                Im_Data (k2) = bjp;
+                Im_Data (k3) = bkm;
+              } else {
+                Re_Data (k1) = akp * c1 - bkp * s1;
+                Re_Data (k2) = ajp * c2 - bjp * s2;
+                Re_Data (k3) = akm * c3 - bkm * s3;
+                Im_Data (k1) = akp * s1 + bkp * c1;
+                Im_Data (k2) = ajp * s2 + bjp * c2;
+                Im_Data (k3) = akm * s3 + bkm * c3;
+              }
+              kk = k3 + kspan;
+            } while (kk <= nt);
 
-	    REALFIX c1 = 1.0 - cd;
-	    REALFIX s1 = sd;
-	    do {
-	       REALFIX tmp;
-	       do {
-		  do {
-		     REALFIX tmpr;
-		     REALFIX tmpi;
-
-		     k2 = kk + kspan;
-		     tmpr = Re_Data (kk) - Re_Data (k2);
-		     tmpi = Im_Data (kk) - Im_Data (k2);
-		     Re_Data (kk) += Re_Data (k2);
-		     Im_Data (kk) += Im_Data (k2);
-		     Re_Data (k2) = c1 * tmpr - s1 * tmpi;
-		     Im_Data (k2) = s1 * tmpr + c1 * tmpi;
-		     kk = k2 + kspan;
-		  } while (kk < nt);
-		  k2 = kk - nt;
-		  c1 = -c1;
-		  kk = k1 - k2;
-	       } while (kk > k2);
-	       tmp = c1 - (cd * c1 + sd * s1);
-	       s1 = sd * c1 - cd * s1 + s1;
-	       c1 = 2.0 - (tmp * tmp + s1 * s1);
-	       s1 *= c1;
-	       c1 *= tmp;
-	       kk += jc;
-	    } while (kk < k2);
-	    k1 += (inc + inc);
-	    kk = (k1 - kspan) / 2 + jc;
-	 } while (kk <= jc + jc);
-	 break;
-
-       case 4: {		/* transform for factor of 4 */
-	 int ispan = kspan;
-	 kspan /= 4;
-
-	 do {
-	    REALFIX c1 = 1.0;
-	    REALFIX s1 = 0.0;
-	    REALFIX c2 = 0.0, c3 = 0.0, s2 = 0.0, s3 = 0.0;
-	    do {
-	       do {
-		  REALFIX ajm, ajp, akm, akp;
-		  REALFIX bjm, bjp, bkm, bkp;
-		  int k2;
-
-		  int k1 = kk + kspan;
-		  k2 = k1 + kspan;
-		  int k3 = k2 + kspan;
-		  akp = Re_Data (kk) + Re_Data (k2);
-		  akm = Re_Data (kk) - Re_Data (k2);
-
-		  ajp = Re_Data (k1) + Re_Data (k3);
-		  ajm = Re_Data (k1) - Re_Data (k3);
-
-		  bkp = Im_Data (kk) + Im_Data (k2);
-		  bkm = Im_Data (kk) - Im_Data (k2);
-
-		  bjp = Im_Data (k1) + Im_Data (k3);
-		  bjm = Im_Data (k1) - Im_Data (k3);
-
-		  Re_Data (kk) = akp + ajp;
-		  Im_Data (kk) = bkp + bjp;
-		  ajp = akp - ajp;
-		  bjp = bkp - bjp;
-		  if (iSign < 0)
-		    {
-		       akp = akm + bjm;
-		       bkp = bkm - ajm;
-		       akm -= bjm;
-		       bkm += ajm;
-		    }
-		  else
-		    {
-		       akp = akm - bjm;
-		       bkp = bkm + ajm;
-		       akm += bjm;
-		       bkm -= ajm;
-		    }
-		  /* avoid useless multiplies */
-		  if (s1 == 0.0)
-		    {
-		       Re_Data (k1) = akp;
-		       Re_Data (k2) = ajp;
-		       Re_Data (k3) = akm;
-		       Im_Data (k1) = bkp;
-		       Im_Data (k2) = bjp;
-		       Im_Data (k3) = bkm;
-		    }
-		  else
-		    {
-		       Re_Data (k1) = akp * c1 - bkp * s1;
-		       Re_Data (k2) = ajp * c2 - bjp * s2;
-		       Re_Data (k3) = akm * c3 - bkm * s3;
-		       Im_Data (k1) = akp * s1 + bkp * c1;
-		       Im_Data (k2) = ajp * s2 + bjp * c2;
-		       Im_Data (k3) = akm * s3 + bkm * c3;
-		    }
-		  kk = k3 + kspan;
-	       } while (kk <= nt);
-
-	       c2 = c1 - (cd * c1 + sd * s1);
-	       s1 = sd * c1 - cd * s1 + s1;
-	       c1 = 2.0 - (c2 * c2 + s1 * s1);
-	       s1 *= c1;
-	       c1 *= c2;
-	       /* values of c2, c3, s2, s3 that will get used next time */
-	       c2 = c1 * c1 - s1 * s1;
-	       s2 = 2.0 * c1 * s1;
-	       c3 = c2 * c1 - s2 * s1;
-	       s3 = c2 * s1 + s2 * c1;
-	       kk = kk - nt + jc;
-	    } while (kk <= kspan);
-	    kk = kk - kspan + inc;
-	 } while (kk <= jc);
-	 if (kspan == jc)
-	   goto Permute_Results;	/* exit infinite loop */
-	 break;
-       }
-
-       default: {
-	 /* transform for odd factors */
-#ifdef FFT_RADIX4
-	 FFTRADIX_RETURN("Error: " FFTRADIXS "(): compiled for radix 2/4 only\n");
-	 break;
-#else	/* FFT_RADIX4 */
-	 int ispan = kspan;
-	 int k = factor [ii - 1];
-	 kspan /= factor [ii - 1];
-
-	 switch (factor [ii - 1]) {
-	  case 3:	/* transform for factor of 3 (optional code) */
-	    do {
-	       do {
-		  REALFIX aj, tmpr;
-		  REALFIX bj, tmpi;
-		  int k2;
-
-		  int k1 = kk + kspan;
-		  k2 = k1 + kspan;
-		  tmpr = Re_Data (kk);
-		  tmpi = Im_Data (kk);
-		  aj = Re_Data (k1) + Re_Data (k2);
-		  bj = Im_Data (k1) + Im_Data (k2);
-		  Re_Data (kk) = tmpr + aj;
-		  Im_Data (kk) = tmpi + bj;
-		  tmpr -= 0.5 * aj;
-		  tmpi -= 0.5 * bj;
-		  aj = (Re_Data (k1) - Re_Data (k2)) * s60;
-		  bj = (Im_Data (k1) - Im_Data (k2)) * s60;
-		  Re_Data (k1) = tmpr - bj;
-		  Re_Data (k2) = tmpr + bj;
-		  Im_Data (k1) = tmpi + aj;
-		  Im_Data (k2) = tmpi - aj;
-		  kk = k2 + kspan;
-	       } while (kk < nn);
-	       kk -= nn;
-	    } while (kk <= kspan);
-	    break;
-
-	  case 5: {	/* transform for factor of 5 (optional code) */
-	    REALFIX c2 = c72 * c72 - s72 * s72;
-	    REALFIX s2 = 2.0 * c72 * s72;
-	    do {
-	       do {
-		  REALFIX aa, aj, ak, ajm, ajp, akm, akp;
-		  REALFIX bb, bj, bk, bjm, bjp, bkm, bkp;
-		  int k2, k4;
-
-		  int k1 = kk + kspan;
-		  k2 = k1 + kspan;
-		  int k3 = k2 + kspan;
-		  k4 = k3 + kspan;
-		  akp = Re_Data (k1) + Re_Data (k4);
-		  akm = Re_Data (k1) - Re_Data (k4);
-		  bkp = Im_Data (k1) + Im_Data (k4);
-		  bkm = Im_Data (k1) - Im_Data (k4);
-		  ajp = Re_Data (k2) + Re_Data (k3);
-		  ajm = Re_Data (k2) - Re_Data (k3);
-		  bjp = Im_Data (k2) + Im_Data (k3);
-		  bjm = Im_Data (k2) - Im_Data (k3);
-		  aa = Re_Data (kk);
-		  bb = Im_Data (kk);
-		  Re_Data (kk) = aa + akp + ajp;
-		  Im_Data (kk) = bb + bkp + bjp;
-		  ak = akp * c72 + ajp * c2 + aa;
-		  bk = bkp * c72 + bjp * c2 + bb;
-		  aj = akm * s72 + ajm * s2;
-		  bj = bkm * s72 + bjm * s2;
-		  Re_Data (k1) = ak - bj;
-		  Re_Data (k4) = ak + bj;
-		  Im_Data (k1) = bk + aj;
-		  Im_Data (k4) = bk - aj;
-		  ak = akp * c2 + ajp * c72 + aa;
-		  bk = bkp * c2 + bjp * c72 + bb;
-		  aj = akm * s2 - ajm * s72;
-		  bj = bkm * s2 - bjm * s72;
-		  Re_Data (k2) = ak - bj;
-		  Re_Data (k3) = ak + bj;
-		  Im_Data (k2) = bk + aj;
-		  Im_Data (k3) = bk - aj;
-		  kk = k4 + kspan;
-	       } while (kk < nn);
-	       kk -= nn;
-	    } while (kk <= kspan);
-	    break;
-	  }
-
-	  default:
-	    k = factor [ii - 1];
-	    if (jf != k)
-	      {
-		 jf = k;
-		 REALFIX s1 = pi2 / (double) jf;
-		 REALFIX c1 = cos (s1);
-		 s1 = sin (s1);
-		 if (jf > maxFactors)
-                   FFTRADIX_RETURN("Error: " FFTRADIXS "() - exceeded number of factors\n");
-		 Cos [jf - 1] = 1.0;
-		 Sin [jf - 1] = 0.0;
-		 int j = 1;
-		 do {
-		    Cos [j - 1] = Cos [k - 1] * c1 + Sin [k - 1] * s1;
-		    Sin [j - 1] = Cos [k - 1] * s1 - Sin [k - 1] * c1;
-		    k--;
-		    Cos [k - 1] = Cos [j - 1];
-		    Sin [k - 1] = -Sin [j - 1];
-		    j++;
-		 } while (j < k);
-	      }
-	    do {
-	       do {
-		  REALFIX aa, ak;
-		  REALFIX bb, bk;
-		  int k2;
-
-		  aa = ak = Re_Data (kk);
-		  bb = bk = Im_Data (kk);
-
-		  int k1 = kk;
-		  k2 = kk + ispan;
-		  int j = 1;
-		  k1 += kspan;
-		  do {
-		     k2 -= kspan;
-		     Rtmp [j] = Re_Data (k1) + Re_Data (k2);
-		     ak += Rtmp [j];
-		     Itmp [j] = Im_Data (k1) + Im_Data (k2);
-		     bk += Itmp [j];
-		     j++;
-		     Rtmp [j] = Re_Data (k1) - Re_Data (k2);
-		     Itmp [j] = Im_Data (k1) - Im_Data (k2);
-		     j++;
-		     k1 += kspan;
-		  } while (k1 < k2);
-		  Re_Data (kk) = ak;
-		  Im_Data (kk) = bk;
-
-		  k1 = kk;
-		  k2 = kk + ispan;
-		  j = 1;
-		  do {
-		     REALFIX aj = 0.0;
-		     REALFIX bj = 0.0;
-
-		     k1 += kspan;
-		     k2 -= kspan;
-		     int jj = j;
-		     ak = aa;
-		     bk = bb;
-		     int k = 1;
-		     do {
-			ak += Rtmp [k] * Cos [jj - 1];
-			bk += Itmp [k] * Cos [jj - 1];
-			k++;
-			aj += Rtmp [k] * Sin [jj - 1];
-			bj += Itmp [k] * Sin [jj - 1];
-			k++;
-			jj += j;
-			if (jj > jf)
-			  jj -= jf;
-		     } while (k < jf);
-		     k = jf - j;
-		     Re_Data (k1) = ak - bj;
-		     Im_Data (k1) = bk + aj;
-		     Re_Data (k2) = ak + bj;
-		     Im_Data (k2) = bk - aj;
-		     j++;
-		  } while (j < k);
-		  kk += ispan;
-	       } while (kk <= nn);
-	       kk -= nn;
-	    } while (kk <= kspan);
-	    break;
-	 }
-	 /* multiply by rotation factor (except for factors of 2 and 4) */
-	 if (ii == nFactor)
-	   goto Permute_Results;	/* exit infinite loop */
-	 kk = jc + 1;
-	 do {
-	    REALFIX c2 = 1.0 - cd;
-	    REALFIX s1 = sd;
-	    do {
-	       REALFIX c1 = c2;
-	       REALFIX s2 = s1;
-	       kk += kspan;
-	       do {
-		  REALFIX tmp;
-		  do {
-		     REALFIX ak;
-		     ak = Re_Data (kk);
-		     Re_Data (kk) = c2 * ak - s2 * Im_Data (kk);
-		     Im_Data (kk) = s2 * ak + c2 * Im_Data (kk);
-		     kk += ispan;
-		  } while (kk <= nt);
-		  tmp = s1 * s2;
-		  s2 = s1 * c2 + c1 * s2;
-		  c2 = c1 * c2 - tmp;
-		  kk = kk - nt + kspan;
-	       } while (kk <= ispan);
-	       c2 = c1 - (cd * c1 + sd * s1);
-	       s1 += sd * c1 - cd * s1;
-	       c1 = 2.0 - (c2 * c2 + s1 * s1);
-	       s1 *= c1;
-	       c2 *= c1;
-	       kk = kk - ispan + jc;
-	    } while (kk <= kspan);
-	    kk = kk - kspan + jc + inc;
-	 } while (kk <= jc + jc);
-	 break;
-#endif	/* FFT_RADIX4 */
-       }
+            c2 = c1 - (cd * c1 + sd * s1);
+            s1 = sd * c1 - cd * s1 + s1;
+            c1 = 2.0 - (c2 * c2 + s1 * s1);
+            s1 *= c1;
+            c1 *= c2;
+            /* values of c2, c3, s2, s3 that will get used next time */
+            c2 = c1 * c1 - s1 * s1;
+            s2 = 2.0 * c1 * s1;
+            c3 = c2 * c1 - s2 * s1;
+            s3 = c2 * s1 + s2 * c1;
+            kk = kk - nt + jc;
+          } while (kk <= kspan);
+          kk = kk - kspan + inc;
+        } while (kk <= jc);
+        if (kspan == jc)
+          goto Permute_Results;	/* exit infinite loop */
+        break;
       }
-   }
+
+      default: {
+        /* transform for odd factors */
+ #ifdef FFT_RADIX4
+        FFTRADIX_RETURN("Error: " FFTRADIXS "(): compiled for radix 2/4 only\n");
+        break;
+ #else	/* FFT_RADIX4 */
+        int ispan = kspan;
+        int k = factor [ii];
+        kspan /= factor [ii];
+
+        switch (factor [ii]) {
+          case 3:	/* transform for factor of 3 (optional code) */
+            do {
+              do {
+                REALFIX aj, tmpr;
+                REALFIX bj, tmpi;
+                int k1 = kk + kspan;
+                int k2 = k1 + kspan;
+                tmpr = Re_Data (kk);
+                tmpi = Im_Data (kk);
+                aj = Re_Data (k1) + Re_Data (k2);
+                bj = Im_Data (k1) + Im_Data (k2);
+                Re_Data (kk) = tmpr + aj;
+                Im_Data (kk) = tmpi + bj;
+                tmpr -= 0.5 * aj;
+                tmpi -= 0.5 * bj;
+                aj = (Re_Data (k1) - Re_Data (k2)) * s60;
+                bj = (Im_Data (k1) - Im_Data (k2)) * s60;
+                Re_Data (k1) = tmpr - bj;
+                Re_Data (k2) = tmpr + bj;
+                Im_Data (k1) = tmpi + aj;
+                Im_Data (k2) = tmpi - aj;
+                kk = k2 + kspan;
+              } while (kk < nn);
+              kk -= nn;
+            } while (kk <= kspan);
+            break;
+
+          case 5: {	/* transform for factor of 5 (optional code) */
+            REALFIX c2 = c72 * c72 - s72 * s72;
+            REALFIX s2 = 2.0 * c72 * s72;
+            do {
+               do {
+                  int k1 = kk + kspan;
+                  int k2 = k1 + kspan;
+                  int k3 = k2 + kspan;
+                  int k4 = k3 + kspan;
+                  REALFIX akp = Re_Data (k1) + Re_Data (k4);
+                  REALFIX akm = Re_Data (k1) - Re_Data (k4);
+                  REALFIX bkp = Im_Data (k1) + Im_Data (k4);
+                  REALFIX bkm = Im_Data (k1) - Im_Data (k4);
+                  REALFIX ajp = Re_Data (k2) + Re_Data (k3);
+                  REALFIX ajm = Re_Data (k2) - Re_Data (k3);
+                  REALFIX bjp = Im_Data (k2) + Im_Data (k3);
+                  REALFIX bjm = Im_Data (k2) - Im_Data (k3);
+                  REALFIX aa = Re_Data (kk);
+                  REALFIX bb = Im_Data (kk);
+                  Re_Data (kk) = aa + akp + ajp;
+                  Im_Data (kk) = bb + bkp + bjp;
+                  REALFIX ak = akp * c72 + ajp * c2 + aa;
+                  REALFIX bk = bkp * c72 + bjp * c2 + bb;
+                  REALFIX aj = akm * s72 + ajm * s2;
+                  REALFIX bj = bkm * s72 + bjm * s2;
+                  Re_Data (k1) = ak - bj;
+                  Re_Data (k4) = ak + bj;
+                  Im_Data (k1) = bk + aj;
+                  Im_Data (k4) = bk - aj;
+                  ak = akp * c2 + ajp * c72 + aa;
+                  bk = bkp * c2 + bjp * c72 + bb;
+                  aj = akm * s2 - ajm * s72;
+                  bj = bkm * s2 - bjm * s72;
+                  Re_Data (k2) = ak - bj;
+                  Re_Data (k3) = ak + bj;
+                  Im_Data (k2) = bk + aj;
+                  Im_Data (k3) = bk - aj;
+                  kk = k4 + kspan;
+               } while (kk < nn);
+               kk -= nn;
+            } while (kk <= kspan);
+            break;
+          }
+
+        default:
+          k = factor [ii];
+          if (jf != k) {
+            jf = k;
+            REALFIX s1 = pi2 / (double) jf;
+            REALFIX c1 = cos (s1);
+            s1 = sin (s1);
+            if (jf > maxFactors)
+              FFTRADIX_RETURN("Error: " FFTRADIXS "() - exceeded number of factors\n");
+            Cos [jf - 1] = 1.0;
+            Sin [jf - 1] = 0.0;
+            int j = 0;
+            do {
+              Cos [j] = Cos [k - 1] * c1 + Sin [k - 1] * s1;
+              Sin [j] = Cos [k - 1] * s1 - Sin [k - 1] * c1;
+              k--;
+              Cos [k - 1] = Cos [j];
+              Sin [k - 1] = -Sin [j];
+              j++;
+            } while (j < k-1);
+          }
+          do {
+            do {
+              REALFIX ak = Re_Data (kk), aa = ak;
+              REALFIX bk = Im_Data (kk), bb = bk;
+              int k1 = kk;
+              int k2 = kk + ispan;
+              int j = 1;
+              k1 += kspan;
+              do {
+                k2 -= kspan;
+                Rtmp [j] = Re_Data (k1) + Re_Data (k2);
+                ak += Rtmp [j];
+                Itmp [j] = Im_Data (k1) + Im_Data (k2);
+                bk += Itmp [j];
+                j++;
+                Rtmp [j] = Re_Data (k1) - Re_Data (k2);
+                Itmp [j] = Im_Data (k1) - Im_Data (k2);
+                j++;
+                k1 += kspan;
+              } while (k1 < k2);
+              Re_Data (kk) = ak;
+              Im_Data (kk) = bk;
+              k1 = kk;
+              k2 = kk + ispan;
+              j = 1;
+              do {
+                REALFIX aj = 0.0;
+                REALFIX bj = 0.0;
+                k1 += kspan;
+                k2 -= kspan;
+                int jj = j-1;
+                ak = aa;
+                bk = bb;
+                int k = 1;
+                do {
+                  ak += Rtmp [k] * Cos [jj];
+                  bk += Itmp [k] * Cos [jj];
+                  k++;
+                  aj += Rtmp [k] * Sin [jj];
+                  bj += Itmp [k] * Sin [jj];
+                  k++;
+                  jj += j;
+                  if (jj > jf-1)
+                    jj -= jf;
+                } while (k < jf);
+                k = jf - j;
+                Re_Data (k1) = ak - bj;
+                Im_Data (k1) = bk + aj;
+                Re_Data (k2) = ak + bj;
+                Im_Data (k2) = bk - aj;
+                j++;
+              } while (j < k);
+              kk += ispan;
+            } while (kk <= nn);
+            kk -= nn;
+          } while (kk <= kspan);
+          break;
+        }
+        /* multiply by rotation factor (except for factors of 2 and 4) */
+        if (ii == nFactor-1)
+          goto Permute_Results;	/* exit infinite loop */
+        kk = jc + 1;
+        do {
+          REALFIX c2 = 1.0 - cd;
+          REALFIX s1 = sd;
+          do {
+            REALFIX c1 = c2;
+            REALFIX s2 = s1;
+            kk += kspan;
+            do {
+              do {
+                REALFIX ak = Re_Data (kk);
+                Re_Data (kk) = c2 * ak - s2 * Im_Data (kk);
+                Im_Data (kk) = s2 * ak + c2 * Im_Data (kk);
+                kk += ispan;
+              } while (kk <= nt);
+              REALFIX tmp = s1 * s2;
+              s2 = s1 * c2 + c1 * s2;
+              c2 = c1 * c2 - tmp;
+              kk = kk - nt + kspan;
+            } while (kk <= ispan);
+            c2 = c1 - (cd * c1 + sd * s1);
+            s1 += sd * c1 - cd * s1;
+            c1 = 2.0 - (c2 * c2 + s1 * s1);
+            s1 *= c1;
+            c2 *= c1;
+            kk = kk - ispan + jc;
+          } while (kk <= kspan);
+          kk = kk - kspan + jc + inc;
+        } while (kk <= jc + jc);
+        break;
+ #endif	/* FFT_RADIX4 */
+      }
+    }
+  }
 
 /* permute the results to normal order -- done in two stages */
 /* permutation for square factors of n */
 Permute_Results:
-   Perm [0] = ns;
-   if (kt)
-     {
-	int k = kt + kt + 1;
-	if (k > nFactor)
-	  k--;
-	Perm [k] = jc;
-	int j = 1;
-	do {
-	   Perm [j] = Perm [j - 1] / factor [j - 1];
-	   Perm [k - 1] = Perm [k] * factor [j - 1];
-	   j++;
-	   k--;
-	} while (j < k);
-	int k3 = Perm [k];
-	kspan = Perm [1];
-	int kk = jc + 1;
-	int k2 = kspan + 1;
-	j = 1;
-	if (nPass != nTotal)
-	  {
-	     /* permutation for multivariate transform */
-	     Permute_Multi:
-	     do {
-		do {
-		   k = kk + jc;
-		   do {
-		      /* swap
-		       * Re_Data (kk) <> Re_Data (k2)
-		       * Im_Data (kk) <> Im_Data (k2)
-		       */
-		      REALFIX tmp;
-		      tmp = Re_Data (kk); Re_Data (kk) = Re_Data (k2); Re_Data (k2) = tmp;
-		      tmp = Im_Data (kk); Im_Data (kk) = Im_Data (k2); Im_Data (k2) = tmp;
-		      kk += inc;
-		      k2 += inc;
-		   } while (kk < k);
-		   kk += (ns - jc);
-		   k2 += (ns - jc);
-		} while (kk < nt);
-		k2 = k2 - nt + kspan;
-		kk = kk - nt + jc;
-	     } while (k2 < ns);
-	     do {
-		do {
-		   k2 -= Perm [j - 1];
-		   j++;
-		   k2 = Perm [j] + k2;
-		} while (k2 > Perm [j - 1]);
-		j = 1;
-		do {
-		   if (kk < k2)
-		     goto Permute_Multi;
-		   kk += jc;
-		   k2 += kspan;
-		} while (k2 < ns);
-	     } while (kk < ns);
-	  }
-	else
-	  {
-	     /* permutation for single-variate transform (optional code) */
-Permute_Single:
-	     do {
-		/* swap
-		 * Re_Data (kk) <> Re_Data (k2)
-		 * Im_Data (kk) <> Im_Data (k2)
-		 */
-		REALFIX t;
-		t = Re_Data (kk); Re_Data (kk) = Re_Data (k2); Re_Data (k2) = t;
-		t = Im_Data (kk); Im_Data (kk) = Im_Data (k2); Im_Data (k2) = t;
-		kk += inc;
-		k2 += kspan;
-	     } while (k2 < ns);
-	     do {
-		do {
-		   k2 -= Perm [j - 1];
-		   j++;
-		   k2 = Perm [j] + k2;
-		} while (k2 > Perm [j - 1]);
-		j = 1;
-		do {
-		   if (kk < k2)
-		     goto Permute_Single;
-		   kk += inc;
-		   k2 += kspan;
-		} while (k2 < ns);
-	     } while (kk < ns);
-	  }
-	jc = k3;
-     }
-
-   if ((kt << 1) + 1 >= nFactor)
-     FFTRADIX_RETURN(NULL);
-   int ispan = Perm [kt];
-
-   /* permutation for square-free factors of n */
-   int j = nFactor - kt;
-   factor [j] = 1;
-   do {
-      factor [j - 1] *= factor [j];
-      j--;
-   } while (j != kt);
-   nn = factor [kt] - 1;
-   kt++;
-   if (nn > maxPerm)
-     FFTRADIX_RETURN("Error: " FFTRADIXS "() - exceeded number of permutations\n");
-
-   int jj = j = 0;
-   for (;;) {
-      int k = kt + 1;
-      int k2 = factor [kt - 1];
-      int kk = factor [k - 1];
+  Perm [0] = ns;
+  if (kt) {
+    int k = kt + kt;
+    if (k >= nFactor)
+      k--;
+    Perm [k+1] = jc;
+    int j = 0;
+    do {
+      Perm [j+1] = Perm [j] / factor [j];
+      Perm [k] = Perm [k+1] * factor [j];
       j++;
-      if (j > nn)
-	break;				/* exit infinite loop */
+      k--;
+    } while (j < k);
+    int k3 = Perm [k+1];
+    kspan = Perm [1];
+    int kk = jc + 1;
+    int k2 = kspan + 1;
+    j = 0;
+    if (nPass != nTotal) {
+      /* permutation for multivariate transform */
+      Permute_Multi:
+      do {
+        do {
+          k = kk + jc;
+          do {
+            /* swap
+             * Re_Data (kk) <> Re_Data (k2)
+             * Im_Data (kk) <> Im_Data (k2)
+             */
+            REALFIX tmp;
+            tmp = Re_Data (kk); Re_Data (kk) = Re_Data (k2); Re_Data (k2) = tmp;
+            tmp = Im_Data (kk); Im_Data (kk) = Im_Data (k2); Im_Data (k2) = tmp;
+            kk += inc;
+            k2 += inc;
+          } while (kk < k);
+          kk += (ns - jc);
+          k2 += (ns - jc);
+        } while (kk < nt);
+        k2 = k2 - nt + kspan;
+        kk = kk - nt + jc;
+      } while (k2 < ns);
+      do {
+        do {
+          k2 -= Perm [j];
+          j++;
+          k2 = k2 + Perm [j+1];
+        } while (k2 > Perm [j]);
+        j = 0;
+        do {
+          if (kk < k2)
+            goto Permute_Multi;
+          kk += jc;
+          k2 += kspan;
+        } while (k2 < ns);
+      } while (kk < ns);
+    } else {
+      /* permutation for single-variate transform (optional code) */
+Permute_Single:
+      do {
+        /* swap
+         * Re_Data (kk) <> Re_Data (k2)
+         * Im_Data (kk) <> Im_Data (k2)
+         */
+        REALFIX t = Re_Data (kk); Re_Data (kk) = Re_Data (k2); Re_Data (k2) = t;
+        t = Im_Data (kk); Im_Data (kk) = Im_Data (k2); Im_Data (k2) = t;
+        kk += inc;
+        k2 += kspan;
+      } while (k2 < ns);
+      do {
+        do {
+          k2 -= Perm [j];
+          j++;
+          k2 = k2 + Perm [j+1];
+        } while (k2 > Perm [j]);
+        j = 0;
+        do {
+          if (kk < k2)
+            goto Permute_Single;
+          kk += inc;
+          k2 += kspan;
+        } while (k2 < ns);
+      } while (kk < ns);
+    }
+    jc = k3;
+  }
+
+  if ((kt << 1) + 1 >= nFactor)
+    FFTRADIX_RETURN(NULL);
+  int ispan = Perm [kt];
+
+  /* permutation for square-free factors of n */
+  int j = nFactor - kt;
+  factor [j] = 1;
+  do {
+    factor [j - 1] *= factor [j];
+    j--;
+  } while (j != kt);
+  nn = factor [kt] - 1;
+  kt++;
+  if (nn > maxPerm)
+    FFTRADIX_RETURN("Error: " FFTRADIXS "() - exceeded number of permutations\n");
+
+  int jj = 0;
+  for (j = 0; j < nn; j++) {
+    int k = kt + 1;
+    int k2 = factor [kt - 1];
+    int kk = factor [k - 1];
+    jj += kk;
+    while (jj >= k2) {
+      jj -= k2;
+      k2 = kk;
+      kk = factor [k++];
       jj += kk;
-      while (jj >= k2)
-	{
-	   jj -= k2;
-	   k2 = kk;
-	   kk = factor [k++];
-	   jj += kk;
-	}
-      Perm [j - 1] = jj;
-   }
-   /* determine the permutation cycles of length greater than 1 */
-   j = 0;
-   int k3;
-   for (;;) {
-      int kk;
+    }
+    Perm [j] = jj;
+  }
+  /* determine the permutation cycles of length greater than 1 */
+  int k3;
+  for (j = 0;;) {
+    int kk;
+    do {
+      kk = Perm [j++];
+    } while (kk < 0);
+    if (kk != j) {
       do {
-	 kk = Perm [j++];
-      } while (kk < 0);
-      if (kk != j)
-	{
-	   do {
-	      int k = kk;
-	      kk = Perm [k - 1];
-	      Perm [k - 1] = -kk;
-	   } while (kk != j);
-	   k3 = kk;
-	}
-      else
-	{
-	   Perm [j - 1] = -j;
-	   if (j == nn)
-	     break;		/* exit infinite loop */
-	}
-   }
+        int k = kk-1;
+        kk = Perm [k];
+        Perm [k] = -kk;
+      } while (kk != j);
+      k3 = kk;
+    } else {
+      Perm [j - 1] = -j;
+      if (j == nn)
+        break;		/* exit infinite loop */
+    }
+  }
 
-   maxFactors *= inc;
+  maxFactors *= inc;
+  Re++; /* undo Fortran-based 1-indexing */
+  Im++;
 
-   /* reorder a and b, following the permutation cycles */
-   for (;;) {
-      j = k3 + 1;
-      nt -= ispan;
-      int ii = nt - inc + 1;
-      if (nt < 0)
-	break;			/* exit infinite loop */
+  /* reorder a and b, following the permutation cycles */
+  while (nt >= ispan) {
+    nt -= ispan;
+    j = k3;
+    int ii = nt - inc;
+    do {
+      while (Perm [--j] < 0);
+      jj = jc;
       do {
-	 do {
-	    j--;
-	 } while (Perm [j - 1] < 0);
-	 jj = jc;
-	 do {
-	    int k2;
+        kspan = jj < maxFactors ? jj : maxFactors;
 
-	    if (jj < maxFactors) kspan = jj; else kspan = maxFactors;
+        jj -= kspan;
+        int k = Perm [j];
+        int kk = jc * k + ii + jj;
+        int k1 = kk + kspan;
+        int k2 = 0;
+        do {
+          Rtmp [k2] = Re_Data (k1);
+          Itmp [k2] = Im_Data (k1);
+          k2++;
+          k1 -= inc;
+        } while (k1 != kk);
 
-	    jj -= kspan;
-	    int k = Perm [j - 1];
-	    int kk = jc * k + ii + jj;
+        do {
+          k1 = kk + kspan;
+          k2 = k1 - jc * (k + Perm [k - 1]);
+          k = -Perm [k - 1];
+          do {
+            Re_Data (k1) = Re_Data (k2);
+            Im_Data (k1) = Im_Data (k2);
+            k1 -= inc;
+            k2 -= inc;
+          } while (k1 != kk);
+          kk = k2;
+        } while (k != j+1);
 
-	    int k1 = kk + kspan;
-	    k2 = 0;
-	    do {
-	       Rtmp [k2] = Re_Data (k1);
-	       Itmp [k2] = Im_Data (k1);
-	       k2++;
-	       k1 -= inc;
-	    } while (k1 != kk);
-
-	    do {
-	       k1 = kk + kspan;
-	       k2 = k1 - jc * (k + Perm [k - 1]);
-	       k = -Perm [k - 1];
-	       do {
-		  Re_Data (k1) = Re_Data (k2);
-		  Im_Data (k1) = Im_Data (k2);
-		  k1 -= inc;
-		  k2 -= inc;
-	       } while (k1 != kk);
-	       kk = k2;
-	    } while (k != j);
-
-	    k1 = kk + kspan;
-	    k2 = 0;
-	    do {
-	       Re_Data (k1) = Rtmp [k2];
-	       Im_Data (k1) = Itmp [k2];
-	       k2++;
-	       k1 -= inc;
-	    } while (k1 != kk);
-	 } while (jj);
-      } while (j != 1);
-   }
-   FFTRADIX_RETURN(NULL);			/* exit point here */
+        k1 = kk + kspan;
+        k2 = 0;
+        do {
+          Re_Data (k1) = Rtmp [k2];
+          Im_Data (k1) = Itmp [k2];
+          k2++;
+          k1 -= inc;
+        } while (k1 != kk);
+      } while (jj);
+    } while (j != 0);
+  }
+  FFTRADIX_RETURN(NULL);			/* exit point here */
 #undef FFTRADIX_RETURN
 }
 
