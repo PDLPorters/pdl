@@ -229,7 +229,6 @@ static char *calc_dim(size_t *ndim, const size_t dims [], size_t *nTotal)
     }
   }
   return NULL;
-
   Dimension_Error:
   return "dimension error";
 }
@@ -320,6 +319,9 @@ factorize (int nPass, int * kt, int *factor, int bufsiz)
 # define FFTN		FFT_CONCAT(fftn, FFT_SUFFIX) /* maybe trailing [fl] */
 # define FFTRADIX	FFT_CONCAT(fftradix, FFT_SUFFIX) /* maybe trailing [fl] */
 # define FFTRADIXS	FFT_STR(FFTRADIX)	/* name for error message */
+
+#define REAL_SWAP(a, b) \
+  do { REALFIX tmp = a; a = b; b = tmp; } while (0)
 
 /*{{{ defines for re-including long double precision */
 #ifdef FFT_LDOUBLE
@@ -588,14 +590,12 @@ FFTRADIX (REAL Re [],
           case 3:	/* transform for factor of 3 (optional code) */
             do {
               do {
-                REALFIX aj, tmpr;
-                REALFIX bj, tmpi;
                 int k1 = kk + kspan;
                 int k2 = k1 + kspan;
-                tmpr = Re_Data (kk);
-                tmpi = Im_Data (kk);
-                aj = Re_Data (k1) + Re_Data (k2);
-                bj = Im_Data (k1) + Im_Data (k2);
+                REALFIX tmpr = Re_Data (kk);
+                REALFIX tmpi = Im_Data (kk);
+                REALFIX aj = Re_Data (k1) + Re_Data (k2);
+                REALFIX bj = Im_Data (k1) + Im_Data (k2);
                 Re_Data (kk) = tmpr + aj;
                 Im_Data (kk) = tmpi + bj;
                 tmpr -= 0.5 * aj;
@@ -801,13 +801,8 @@ Permute_Results:
         do {
           k = kk + jc;
           do {
-            /* swap
-             * Re_Data (kk) <> Re_Data (k2)
-             * Im_Data (kk) <> Im_Data (k2)
-             */
-            REALFIX tmp;
-            tmp = Re_Data (kk); Re_Data (kk) = Re_Data (k2); Re_Data (k2) = tmp;
-            tmp = Im_Data (kk); Im_Data (kk) = Im_Data (k2); Im_Data (k2) = tmp;
+            REAL_SWAP(Re_Data(kk), Re_Data(k2));
+            REAL_SWAP(Im_Data(kk), Im_Data(k2));
             kk += inc;
             k2 += inc;
           } while (kk < k);
@@ -835,12 +830,8 @@ Permute_Results:
       /* permutation for single-variate transform (optional code) */
 Permute_Single:
       do {
-        /* swap
-         * Re_Data (kk) <> Re_Data (k2)
-         * Im_Data (kk) <> Im_Data (k2)
-         */
-        REALFIX t = Re_Data (kk); Re_Data (kk) = Re_Data (k2); Re_Data (k2) = t;
-        t = Im_Data (kk); Im_Data (kk) = Im_Data (k2); Im_Data (k2) = t;
+        REAL_SWAP(Re_Data(kk), Re_Data(k2));
+        REAL_SWAP(Im_Data(kk), Im_Data(k2));
         kk += inc;
         k2 += kspan;
       } while (k2 < ns);
