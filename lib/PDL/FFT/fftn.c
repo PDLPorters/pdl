@@ -592,20 +592,20 @@ FFTRADIX (REAL Re [],
               do {
                 int k1 = kk + kspan;
                 int k2 = k1 + kspan;
-                REALFIX tmpr = Re_Data (kk);
-                REALFIX tmpi = Im_Data (kk);
+                REALFIX atmp = Re_Data (kk);
+                REALFIX btmp = Im_Data (kk);
                 REALFIX aj = Re_Data (k1) + Re_Data (k2);
                 REALFIX bj = Im_Data (k1) + Im_Data (k2);
-                Re_Data (kk) = tmpr + aj;
-                Im_Data (kk) = tmpi + bj;
-                tmpr -= 0.5 * aj;
-                tmpi -= 0.5 * bj;
+                Re_Data (kk) = atmp + aj;
+                Im_Data (kk) = btmp + bj;
+                atmp -= 0.5 * aj;
+                btmp -= 0.5 * bj;
                 aj = (Re_Data (k1) - Re_Data (k2)) * s60;
                 bj = (Im_Data (k1) - Im_Data (k2)) * s60;
-                Re_Data (k1) = tmpr - bj;
-                Re_Data (k2) = tmpr + bj;
-                Im_Data (k1) = tmpi + aj;
-                Im_Data (k2) = tmpi - aj;
+                Re_Data (k1) = atmp - bj;
+                Re_Data (k2) = atmp + bj;
+                Im_Data (k1) = btmp + aj;
+                Im_Data (k2) = btmp - aj;
                 kk = k2 + kspan;
               } while (kk < nn);
               kk -= nn;
@@ -630,11 +630,11 @@ FFTRADIX (REAL Re [],
                   REALFIX bjp = Im_Data (k2) + Im_Data (k3);
                   REALFIX bjm = Im_Data (k2) - Im_Data (k3);
                   REALFIX aa = Re_Data (kk);
-                  REALFIX bb = Im_Data (kk);
+                  REALFIX ba = Im_Data (kk);
                   Re_Data (kk) = aa + akp + ajp;
-                  Im_Data (kk) = bb + bkp + bjp;
+                  Im_Data (kk) = ba + bkp + bjp;
                   REALFIX ak = akp * c72 + ajp * c2 + aa;
-                  REALFIX bk = bkp * c72 + bjp * c2 + bb;
+                  REALFIX bk = bkp * c72 + bjp * c2 + ba;
                   REALFIX aj = akm * s72 + ajm * s2;
                   REALFIX bj = bkm * s72 + bjm * s2;
                   Re_Data (k1) = ak - bj;
@@ -642,7 +642,7 @@ FFTRADIX (REAL Re [],
                   Im_Data (k1) = bk + aj;
                   Im_Data (k4) = bk - aj;
                   ak = akp * c2 + ajp * c72 + aa;
-                  bk = bkp * c2 + bjp * c72 + bb;
+                  bk = bkp * c2 + bjp * c72 + ba;
                   aj = akm * s2 - ajm * s72;
                   bj = bkm * s2 - bjm * s72;
                   Re_Data (k2) = ak - bj;
@@ -680,7 +680,7 @@ FFTRADIX (REAL Re [],
           do {
             do {
               REALFIX ak = Re_Data (kk), aa = ak;
-              REALFIX bk = Im_Data (kk), bb = bk;
+              REALFIX bk = Im_Data (kk), ba = bk;
               int k1 = kk;
               int k2 = kk + ispan;
               int j = 1;
@@ -709,7 +709,7 @@ FFTRADIX (REAL Re [],
                 k2 -= kspan;
                 int jj = j-1;
                 ak = aa;
-                bk = bb;
+                bk = ba;
                 int k = 1;
                 do {
                   ak += Rtmp [k] * Cos [jj];
