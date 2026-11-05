@@ -170,7 +170,8 @@
 /* we use CPP to re-include this same file for double/float cases */
 
 #include <stdlib.h>
-#include <math.h>
+#include <complex.h>
+#include <tgmath.h>
 #include "fftn.h"
 
 /*{{{ defines/constants */
@@ -192,6 +193,7 @@
 
 #define NFACTOR	32
 #define REALFIX       	long double
+#define CPLXFIX       	long double complex
 
 /*
  * use macros to access the Real/Imaginary parts so that it's possible
@@ -371,8 +373,7 @@ FFTRADIX (REAL Re [],
 #ifndef FFTRADIX_RETURN
 #define FFTRADIX_RETURN(v) \
   do { \
-    if (Rtmp) free(Rtmp); \
-    if (Itmp) free(Itmp); \
+    if (Tmp) free(Tmp); \
     if (Cos) free(Cos); \
     if (Sin) free(Sin); \
     if (Perm) free(Perm); \
@@ -388,13 +389,12 @@ FFTRADIX (REAL Re [],
 #define FFTRADIX_MALLOC(t, p, n) \
   t *p = malloc(sizeof(t) * n);
 #endif
-  FFTRADIX_MALLOC(REALFIX, Rtmp, maxFactors); /* temp space for real part */
-  FFTRADIX_MALLOC(REALFIX, Itmp, maxFactors); /* temp space for imag part */
+  FFTRADIX_MALLOC(CPLXFIX, Tmp, maxFactors); /* temp space for complex data */
   FFTRADIX_MALLOC(REALFIX, Cos, maxFactors); /* Cosine values */
   FFTRADIX_MALLOC(REALFIX, Sin, maxFactors); /* Sine values */
   FFTRADIX_MALLOC(int, Perm, maxPerm);
 #undef FFTRADIX_MALLOC
-  if (!Rtmp || !Itmp || !Cos || !Sin || !Perm) FFTRADIX_RETURN( \
+  if (!Tmp || !Cos || !Sin || !Perm) FFTRADIX_RETURN( \
     "Error: " FFTRADIXS "() - insufficient memory." \
   );
 
@@ -458,12 +458,12 @@ FFTRADIX (REAL Re [],
         do {
           do {
             int k2 = kk + kspan;
-            REALFIX tmpr = Re_Data (k2);
-            REALFIX tmpi = Im_Data (k2);
-            Re_Data (k2) = Re_Data (kk) - tmpr;
-            Im_Data (k2) = Im_Data (kk) - tmpi;
-            Re_Data (kk) += tmpr;
-            Im_Data (kk) += tmpi;
+            REALFIX atmp = Re_Data (k2);
+            REALFIX btmp = Im_Data (k2);
+            Re_Data (k2) = Re_Data (kk) - atmp;
+            Im_Data (k2) = Im_Data (kk) - btmp;
+            Re_Data (kk) += atmp;
+            Im_Data (kk) += btmp;
             kk = k2 + kspan;
           } while (kk <= nn);
           kk -= nn;
@@ -478,12 +478,12 @@ FFTRADIX (REAL Re [],
             do {
               do {
                 k2 = kk + kspan;
-                REALFIX tmpr = Re_Data (kk) - Re_Data (k2);
-                REALFIX tmpi = Im_Data (kk) - Im_Data (k2);
+                REALFIX atmp = Re_Data (kk) - Re_Data (k2);
+                REALFIX btmp = Im_Data (kk) - Im_Data (k2);
                 Re_Data (kk) += Re_Data (k2);
                 Im_Data (kk) += Im_Data (k2);
-                Re_Data (k2) = c1 * tmpr - s1 * tmpi;
-                Im_Data (k2) = s1 * tmpr + c1 * tmpi;
+                Re_Data (k2) = c1 * atmp - s1 * btmp;
+                Im_Data (k2) = s1 * atmp + c1 * btmp;
                 kk = k2 + kspan;
               } while (kk < nt);
               k2 = kk - nt;
@@ -515,44 +515,35 @@ FFTRADIX (REAL Re [],
               int k1 = kk + kspan;
               int k2 = k1 + kspan;
               int k3 = k2 + kspan;
-              REALFIX akp = Re_Data (kk) + Re_Data (k2);
-              REALFIX akm = Re_Data (kk) - Re_Data (k2);
-              REALFIX ajp = Re_Data (k1) + Re_Data (k3);
-              REALFIX ajm = Re_Data (k1) - Re_Data (k3);
-              REALFIX bkp = Im_Data (kk) + Im_Data (k2);
-              REALFIX bkm = Im_Data (kk) - Im_Data (k2);
-              REALFIX bjp = Im_Data (k1) + Im_Data (k3);
-              REALFIX bjm = Im_Data (k1) - Im_Data (k3);
-              Re_Data (kk) = akp + ajp;
-              Im_Data (kk) = bkp + bjp;
-              ajp = akp - ajp;
-              bjp = bkp - bjp;
+              CPLXFIX kp = Re_Data (kk) + Re_Data (k2) + I*(Im_Data (kk) + Im_Data (k2));
+              CPLXFIX km = Re_Data (kk) - Re_Data (k2) + I*(Im_Data (kk) - Im_Data (k2));
+              CPLXFIX jp = Re_Data (k1) + Re_Data (k3) + I*(Im_Data (k1) + Im_Data (k3));
+              CPLXFIX jm = Re_Data (k1) - Re_Data (k3) + I*(Im_Data (k1) - Im_Data (k3));
+              Re_Data (kk) = creal(kp + jp);
+              Im_Data (kk) = cimag(kp + jp);
+              jp = kp - jp;
               if (iSign < 0) {
-                akp = akm + bjm;
-                bkp = bkm - ajm;
-                akm -= bjm;
-                bkm += ajm;
+                kp = km - I*jm;
+                km += I*jm;
               } else {
-                akp = akm - bjm;
-                bkp = bkm + ajm;
-                akm += bjm;
-                bkm -= ajm;
+                kp = km + I*jm;
+                km -= I*jm;
               }
               /* avoid useless multiplies */
               if (s1 == 0.0) {
-                Re_Data (k1) = akp;
-                Re_Data (k2) = ajp;
-                Re_Data (k3) = akm;
-                Im_Data (k1) = bkp;
-                Im_Data (k2) = bjp;
-                Im_Data (k3) = bkm;
+                Re_Data (k1) = creal(kp);
+                Re_Data (k2) = creal(jp);
+                Re_Data (k3) = creal(km);
+                Im_Data (k1) = cimag(kp);
+                Im_Data (k2) = cimag(jp);
+                Im_Data (k3) = cimag(km);
               } else {
-                Re_Data (k1) = akp * c1 - bkp * s1;
-                Re_Data (k2) = ajp * c2 - bjp * s2;
-                Re_Data (k3) = akm * c3 - bkm * s3;
-                Im_Data (k1) = akp * s1 + bkp * c1;
-                Im_Data (k2) = ajp * s2 + bjp * c2;
-                Im_Data (k3) = akm * s3 + bkm * c3;
+                Re_Data (k1) = creal(kp) * c1 - cimag(kp) * s1;
+                Re_Data (k2) = creal(jp) * c2 - cimag(jp) * s2;
+                Re_Data (k3) = creal(km) * c3 - cimag(km) * s3;
+                Im_Data (k1) = creal(kp) * s1 + cimag(kp) * c1;
+                Im_Data (k2) = creal(jp) * s2 + cimag(jp) * c2;
+                Im_Data (k3) = creal(km) * s3 + cimag(km) * c3;
               }
               kk = k3 + kspan;
             } while (kk <= nt);
@@ -592,20 +583,18 @@ FFTRADIX (REAL Re [],
               do {
                 int k1 = kk + kspan;
                 int k2 = k1 + kspan;
-                REALFIX atmp = Re_Data (kk);
-                REALFIX btmp = Im_Data (kk);
-                REALFIX aj = Re_Data (k1) + Re_Data (k2);
-                REALFIX bj = Im_Data (k1) + Im_Data (k2);
-                Re_Data (kk) = atmp + aj;
-                Im_Data (kk) = btmp + bj;
-                atmp -= 0.5 * aj;
-                btmp -= 0.5 * bj;
-                aj = (Re_Data (k1) - Re_Data (k2)) * s60;
-                bj = (Im_Data (k1) - Im_Data (k2)) * s60;
-                Re_Data (k1) = atmp - bj;
-                Re_Data (k2) = atmp + bj;
-                Im_Data (k1) = btmp + aj;
-                Im_Data (k2) = btmp - aj;
+                CPLXFIX tmp = Re_Data (kk) + I*(Im_Data (kk));
+                CPLXFIX j = Re_Data (k1) + Re_Data (k2) + I*(Im_Data (k1) + Im_Data (k2));
+                Re_Data (kk) = creal(tmp) + creal(j);
+                Im_Data (kk) = cimag(tmp) + cimag(j);
+                tmp -= 0.5 * j;
+                j = (Re_Data (k1) - Re_Data (k2)) * s60 + I*((Im_Data (k1) - Im_Data (k2)) * s60);
+                CPLXFIX t_k1 = tmp + I*j;
+                CPLXFIX t_k2 = tmp - I*j;
+                Re_Data (k1) = creal(t_k1);
+                Re_Data (k2) = creal(t_k2);
+                Im_Data (k1) = cimag(t_k1);
+                Im_Data (k2) = cimag(t_k2);
                 kk = k2 + kspan;
               } while (kk < nn);
               kk -= nn;
@@ -621,34 +610,30 @@ FFTRADIX (REAL Re [],
                   int k2 = k1 + kspan;
                   int k3 = k2 + kspan;
                   int k4 = k3 + kspan;
-                  REALFIX akp = Re_Data (k1) + Re_Data (k4);
-                  REALFIX akm = Re_Data (k1) - Re_Data (k4);
-                  REALFIX bkp = Im_Data (k1) + Im_Data (k4);
-                  REALFIX bkm = Im_Data (k1) - Im_Data (k4);
-                  REALFIX ajp = Re_Data (k2) + Re_Data (k3);
-                  REALFIX ajm = Re_Data (k2) - Re_Data (k3);
-                  REALFIX bjp = Im_Data (k2) + Im_Data (k3);
-                  REALFIX bjm = Im_Data (k2) - Im_Data (k3);
-                  REALFIX aa = Re_Data (kk);
-                  REALFIX ba = Im_Data (kk);
-                  Re_Data (kk) = aa + akp + ajp;
-                  Im_Data (kk) = ba + bkp + bjp;
-                  REALFIX ak = akp * c72 + ajp * c2 + aa;
-                  REALFIX bk = bkp * c72 + bjp * c2 + ba;
-                  REALFIX aj = akm * s72 + ajm * s2;
-                  REALFIX bj = bkm * s72 + bjm * s2;
-                  Re_Data (k1) = ak - bj;
-                  Re_Data (k4) = ak + bj;
-                  Im_Data (k1) = bk + aj;
-                  Im_Data (k4) = bk - aj;
-                  ak = akp * c2 + ajp * c72 + aa;
-                  bk = bkp * c2 + bjp * c72 + ba;
-                  aj = akm * s2 - ajm * s72;
-                  bj = bkm * s2 - bjm * s72;
-                  Re_Data (k2) = ak - bj;
-                  Re_Data (k3) = ak + bj;
-                  Im_Data (k2) = bk + aj;
-                  Im_Data (k3) = bk - aj;
+                  CPLXFIX kp = Re_Data (k1) + Re_Data (k4) + I*(Im_Data (k1) + Im_Data (k4));
+                  CPLXFIX km = Re_Data (k1) - Re_Data (k4) + I*(Im_Data (k1) - Im_Data (k4));
+                  CPLXFIX jp = Re_Data (k2) + Re_Data (k3) + I*(Im_Data (k2) + Im_Data (k3));
+                  CPLXFIX jm = Re_Data (k2) - Re_Data (k3) + I*(Im_Data (k2) - Im_Data (k3));
+                  CPLXFIX a = Re_Data (kk) + I*(Im_Data (kk));
+                  CPLXFIX t_kk = a + kp + jp;
+                  Re_Data (kk) = creal(t_kk);
+                  Im_Data (kk) = cimag(t_kk);
+                  CPLXFIX k = kp*c72 + jp*c2 + a;
+                  CPLXFIX j = km*s72 + jm*s2;
+                  CPLXFIX t_k1 = k + I*j;
+                  Re_Data (k1) = creal(t_k1);
+                  Im_Data (k1) = cimag(t_k1);
+                  CPLXFIX t_k4 = k - I*j;
+                  Re_Data (k4) = creal(t_k4);
+                  Im_Data (k4) = cimag(t_k4);
+                  k = kp*c2 + jp*c72 + a;
+                  j = km*s2 - jm*s72;
+                  CPLXFIX t_k2 = k + I*j;
+                  Re_Data (k2) = creal(t_k2);
+                  Im_Data (k2) = cimag(t_k2);
+                  CPLXFIX t_k3 = k - I*j;
+                  Re_Data (k3) = creal(t_k3);
+                  Im_Data (k3) = cimag(t_k3);
                   kk = k4 + kspan;
                } while (kk < nn);
                kk -= nn;
@@ -679,54 +664,48 @@ FFTRADIX (REAL Re [],
           }
           do {
             do {
-              REALFIX ak = Re_Data (kk), aa = ak;
-              REALFIX bk = Im_Data (kk), ba = bk;
+              CPLXFIX K = Re_Data (kk) + I*(Im_Data (kk)), a = K;
               int k1 = kk;
               int k2 = kk + ispan;
               int j = 1;
               k1 += kspan;
               do {
                 k2 -= kspan;
-                Rtmp [j] = Re_Data (k1) + Re_Data (k2);
-                ak += Rtmp [j];
-                Itmp [j] = Im_Data (k1) + Im_Data (k2);
-                bk += Itmp [j];
+                Tmp [j] = Re_Data (k1) + Re_Data (k2) + I*(Im_Data (k1) + Im_Data (k2));
+                K += Tmp [j];
                 j++;
-                Rtmp [j] = Re_Data (k1) - Re_Data (k2);
-                Itmp [j] = Im_Data (k1) - Im_Data (k2);
+                Tmp [j] = Re_Data (k1) + I*(Im_Data (k1)) - (Re_Data (k2) + I*(Im_Data (k2)));
                 j++;
                 k1 += kspan;
               } while (k1 < k2);
-              Re_Data (kk) = ak;
-              Im_Data (kk) = bk;
+              Re_Data (kk) = creal(K);
+              Im_Data (kk) = cimag(K);
               k1 = kk;
               k2 = kk + ispan;
               j = 1;
               do {
-                REALFIX aj = 0.0;
-                REALFIX bj = 0.0;
+                CPLXFIX cplx_j = 0.0;
                 k1 += kspan;
                 k2 -= kspan;
                 int jj = j-1;
-                ak = aa;
-                bk = ba;
+                K = a;
                 int k = 1;
                 do {
-                  ak += Rtmp [k] * Cos [jj];
-                  bk += Itmp [k] * Cos [jj];
+                  K += Tmp [k] * Cos [jj];
                   k++;
-                  aj += Rtmp [k] * Sin [jj];
-                  bj += Itmp [k] * Sin [jj];
+                  cplx_j += Tmp [k] * Sin [jj];
                   k++;
                   jj += j;
                   if (jj > jf-1)
                     jj -= jf;
                 } while (k < jf);
                 k = jf - j;
-                Re_Data (k1) = ak - bj;
-                Im_Data (k1) = bk + aj;
-                Re_Data (k2) = ak + bj;
-                Im_Data (k2) = bk - aj;
+                CPLXFIX t_k1 = K + I*cplx_j;
+                Re_Data (k1) = creal(t_k1);
+                Im_Data (k1) = cimag(t_k1);
+                CPLXFIX t_k2 = K - I*cplx_j;
+                Re_Data (k2) = creal(t_k2);
+                Im_Data (k2) = cimag(t_k2);
                 j++;
               } while (j < k);
               kk += ispan;
@@ -925,8 +904,7 @@ Permute_Single:
         int k1 = kk + kspan;
         int k2 = 0;
         do {
-          Rtmp [k2] = Re_Data (k1);
-          Itmp [k2] = Im_Data (k1);
+          Tmp [k2] = Re_Data (k1) + I*(Im_Data (k1));
           k2++;
           k1 -= inc;
         } while (k1 != kk);
@@ -947,8 +925,8 @@ Permute_Single:
         k1 = kk + kspan;
         k2 = 0;
         do {
-          Re_Data (k1) = Rtmp [k2];
-          Im_Data (k1) = Itmp [k2];
+          Re_Data (k1) = creal(Tmp [k2]);
+          Im_Data (k1) = cimag(Tmp [k2]);
           k2++;
           k1 -= inc;
         } while (k1 != kk);
