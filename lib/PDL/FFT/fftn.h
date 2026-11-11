@@ -106,6 +106,8 @@ extern "C" {
 		     int   /* isign */,
 		     long double /* scaling */);
 
+   extern int factorise (int nPass, int * kt, int *factor, int bufsiz);
+
 #ifdef __cplusplus
 }
 #endif

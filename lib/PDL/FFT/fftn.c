@@ -264,22 +264,22 @@ static char *calc_factor_perms(
 }
 
 /* return the number of factors */
-static int
-factorize (int nPass, int * kt, int *factor, int bufsiz)
+int
+factorise (int nPass, int * kt, int *factor, int bufsiz)
 {
   int nFactor = 0;
   *kt = 0;
   /* determine the factors of n */
   while ((nPass % 16) == 0) {	/* factors of 4 */
-    if (nFactor >= bufsiz) return nFactor+1;
-    factor [nFactor++] = 4;
+    if (factor && nFactor >= bufsiz) return nFactor+1;
+    if (!factor) nFactor++; else factor [nFactor++] = 4;
     nPass /= 16;
   }
   int j = 3, jj = 9;		/* factors of 3, 5, 7, ... */
   do {
     while ((nPass % jj) == 0) {
-      if (nFactor >= bufsiz) return nFactor+1;
-      factor [nFactor++] = j;
+      if (factor && nFactor >= bufsiz) return nFactor+1;
+      if (!factor) nFactor++; else factor [nFactor++] = j;
       nPass /= jj;
     }
     j += 2;
@@ -287,22 +287,22 @@ factorize (int nPass, int * kt, int *factor, int bufsiz)
   } while (jj <= nPass);
   if (nPass <= 4) {
     *kt = nFactor;
-    if (nFactor >= bufsiz) return nFactor+1;
-    factor [nFactor] = nPass;
+    if (factor && nFactor >= bufsiz) return nFactor+1;
+    if (factor) factor [nFactor] = nPass;
     if (nPass != 1)
       nFactor++;
   } else {
     if (nPass - (nPass / 4 << 2) == 0) {
-      if (nFactor >= bufsiz) return nFactor+1;
-      factor [nFactor++] = 2;
+      if (factor && nFactor >= bufsiz) return nFactor+1;
+      if (!factor) nFactor++; else factor [nFactor++] = 2;
       nPass /= 4;
     }
     *kt = nFactor;
     j = 2;
     do {
       if ((nPass % j) == 0) {
-        if (nFactor >= bufsiz) return nFactor+1;
-        factor [nFactor++] = j;
+        if (factor && nFactor >= bufsiz) return nFactor+1;
+        if (!factor) nFactor++; else factor [nFactor++] = j;
         nPass /= j;
       }
       j = ((j + 1) / 2 << 1) + 1;
@@ -311,8 +311,8 @@ factorize (int nPass, int * kt, int *factor, int bufsiz)
   if (*kt) {
     j = *kt;
     do {
-      if (nFactor >= bufsiz) return nFactor+1;
-      factor [nFactor++] = factor [--j];
+      if (factor && nFactor >= bufsiz) return nFactor+1;
+      if (!factor) nFactor++, j--; else factor [nFactor++] = factor [--j];
     } while (j);
   }
   return nFactor;
@@ -434,7 +434,7 @@ FFTRADIX (REAL Re [],
 
   /* determine the factors of n */
   int kt;
-  nFactor = factorize (nPass, &kt, factor, NFACTOR);
+  nFactor = factorise (nPass, &kt, factor, NFACTOR);
   /* test that nFactors is in range */
   if (nFactor > NFACTOR) {
     FFTRADIX_RETURN("Error: " FFTRADIXS "() - exceeded number of factors\n");

@@ -2,6 +2,7 @@ use strict;
 use warnings;
 use PDL::Types qw(types);
 my $F = [map $_->ppsym, grep $_->real && !$_->integer, types()];
+my $I = [map $_->ppsym, grep $_->integer, types()];
 
 { no warnings 'once'; # pass info back to Makefile.PL
 $PDL::Core::Dev::EXTRAS{$::PDLMOD}{OBJECT} .= join '', map " $::PDLBASE/$_\$(OBJ_EXT)", qw(fftn);
@@ -88,6 +89,25 @@ and so may not be installed.
 =cut
 
 EOD
+
+pp_def('factors_count',
+  Pars => 'in(); int [o] nfactors();',
+  GenericTypes => $I,
+  CHeader => qq{#include "fftn.h"\n},
+  Code => '
+    int kt = 0;
+    $nfactors() = factorise($in(), &kt, NULL, 0);
+  ',
+  Doc=><<'EOF',
+=for ref
+
+Calculate the number of squared prime-ish factors for each given
+integer: 16 is counted as 4, 9 as 3, then each odd number after
+that. Acts as workspace query for L</fft> et al.
+
+Added in 2.107.
+EOF
+);
 
 pp_def('fft',
   Pars => '[io]real(n); [io]imag(n);',

@@ -27,6 +27,11 @@ is $@, '', 'no error with 52488=11 factors';
 # with NFACTOR increased to 32, it's impractical to test exceeding that
 }
 
+{
+  my $in = (sequence(long, 10) + 1) * 100;
+  is_pdl factors_count($in), long('3 5 5 4 5 6 5 5 5 6');
+}
+
 my $pa = rfits("lib/PDL/Demos/m51.fits");
 
 {
