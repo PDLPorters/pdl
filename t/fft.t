@@ -28,8 +28,12 @@ is $@, '', 'no error with 52488=11 factors';
 }
 
 {
-  my $in = (sequence(long, 10) + 1) * 100;
-  is_pdl factors_count($in), long('3 5 5 4 5 6 5 5 5 6');
+  my $in = (sequence(long, 10) + 1) * 99;
+  is_pdl factors_count($in), long('3 4 4 5 4 5 4 6 5 5');
+  is_pdl factorise($in), long('
+    3 11 3 1 1 1; 3 2 11 3 1 1; 3 3 11 3 1 1; 3 2 11 2 3 1; 3 5 11 3 1 1;
+    3 2 3 11 3 1; 3 7 11 3 1 1; 3 2 2 11 2 3; 3 3 11 3 3 1; 3 2 5 11 3 1
+  ');
 }
 
 my $pa = rfits("lib/PDL/Demos/m51.fits");

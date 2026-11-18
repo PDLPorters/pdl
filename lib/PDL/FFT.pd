@@ -101,11 +101,45 @@ pp_def('factors_count',
   Doc=><<'EOF',
 =for ref
 
-Calculate the number of squared prime-ish factors for each given
+Calculate the number of prime factors for each given
 integer: 16 is counted as 4, 9 as 3, then each odd number after
 that. Acts as workspace query for L</fft> et al.
 
 Added in 2.107.
+EOF
+);
+
+pp_def('factorise',
+  Pars => 'in(n); int [o] factors(nfac,n);',
+  OtherPars => 'PDL_Indx nf => nfac',
+  GenericTypes => $I,
+  CHeader => qq{#include "fftn.h"\n},
+  Code => '
+    int kt = 0;
+    loop(n) %{
+      int nf = factorise($in(), &kt, &$factors(nfac=>0), $SIZE(nfac));
+      loop(nfac=nf) %{ $factors() = 1; %}
+    %}
+  ',
+  Doc=><<'EOF',
+=for ref
+
+Calculate the prime factors for each given
+integer.
+
+Each scalar of input makes a row of output, with the rest of the
+row set to 1, the output size is calculated for you using
+L</factors_count>. Added in 2.107.
+EOF
+  PMCode => pp_line_numbers(__LINE__,<<'EOF'),
+sub PDL::factorise {
+  my ($in, $fac) = @_;
+  $in = PDL->topdl($in);
+  $fac //= PDL->null;
+  my $max_factors = $in->factors_count->max;
+  PDL::_factorise_int($in, $fac, $max_factors);
+  $fac;
+}
 EOF
 );
 
