@@ -24,16 +24,18 @@ sub test_fft {
 {
 test_fft(52488);
 is $@, '', 'no error with 52488=11 factors';
-# with NFACTOR increased to 32, it's impractical to test exceeding that
 }
 
 {
   my $in = (sequence(long, 10) + 1) * 99;
   is_pdl factors_count($in), long('3 4 4 5 4 5 4 6 5 5');
-  is_pdl factorise($in), long('
+  is_pdl my $got = factorise($in), long('
     3 11 3 1 1 1; 3 2 11 3 1 1; 3 3 11 3 1 1; 3 2 11 2 3 1; 3 5 11 3 1 1;
     3 2 3 11 3 1; 3 7 11 3 1 1; 3 2 2 11 2 3; 3 3 11 3 3 1; 3 2 5 11 3 1
   ');
+  is_pdl $got->prodover, $in;
+  eval { PDL::_factorise_int(long(8), PDL->null, 2) };
+  like $@, qr/returned 3 factors, > 2/;
 }
 
 my $pa = rfits("lib/PDL/Demos/m51.fits");

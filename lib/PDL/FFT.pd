@@ -102,8 +102,7 @@ pp_def('factors_count',
 =for ref
 
 Calculate the number of prime factors for each given
-integer: 16 is counted as 4, 9 as 3, then each odd number after
-that. Acts as workspace query for L</fft> et al.
+integer. Acts as workspace query for L</fft> et al.
 
 Added in 2.107.
 EOF
@@ -118,18 +117,21 @@ pp_def('factorise',
     int kt = 0;
     loop(n) %{
       int nf = factorise($in(), &kt, &$factors(nfac=>0), $SIZE(nfac));
+      if (nf > $SIZE(nfac))
+        $CROAK("returned %d factors, > %td", nf, $SIZE(nfac));
       loop(nfac=nf) %{ $factors() = 1; %}
     %}
   ',
   Doc=><<'EOF',
 =for ref
 
-Calculate the prime factors for each given
-integer.
+Calculate the prime factors for each given integer.
 
 Each scalar of input makes a row of output, with the rest of the
-row set to 1, the output size is calculated for you using
-L</factors_count>. Added in 2.107.
+row set to 1. This means C<< $out->prodover >> will produce the
+original input. The output size is calculated for you using
+L</factors_count>. The output is ordered for the convenience of the
+FFT routine. Added in 2.107.
 EOF
   PMCode => pp_line_numbers(__LINE__,<<'EOF'),
 sub PDL::factorise {
