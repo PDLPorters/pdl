@@ -470,7 +470,7 @@ our $header_c = pp_line_numbers(__LINE__, <<'EOF');
 #define PDL %s
 extern Core* PDL; /* Structure hold core C functions */
 EOF
-our $header_xs = <<'EOF';
+our $header_xs = "#line ".(__LINE__+1)." \"lib/PDL/PP.pm\"\n" . <<'EOF';
 
 Core* PDL = NULL; /* Structure hold core C functions */
 
@@ -478,6 +478,7 @@ MODULE = %1$s PACKAGE = %2$s PREFIX=pdl_run_
 
 PROTOTYPES: DISABLE
 
+PDL_LINENO_END
 EOF
 our $header_xsboot = pp_line_numbers(__LINE__, <<'EOF');
 BOOT:
