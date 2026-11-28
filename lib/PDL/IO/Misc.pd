@@ -327,7 +327,6 @@ $defcolsep = ' ';       # Default column separator
 $deftype = double;      # Default type for ndarrays
 
 my $defchunksize = 100; # Number of perl list items to append to ndarray
-my $usecolsep;          # This is the colsep value that is actually used
 
 # NOTE: XXX
 #  need to look at the line-selection code. For instance, if want
@@ -380,7 +379,7 @@ sub PDL::rcols {
     my $options = $opt->current();
 
     # handle legacy colsep variable
-    $usecolsep = (defined $colsep) ? qr{$colsep} : undef;
+    my $usecolsep = (defined $colsep) ? qr{$colsep} : undef;
     $usecolsep = qr{$options->{COLSEP}} if $options->{COLSEP};
 
     # what are the patterns?
@@ -816,7 +815,7 @@ sub PDL::wcols {
    barf 'Usage: wcols($optional_format_string, 1_or_2D_pdls, *HANDLE|"filename", [\%options])' if @_<1;
 
    # handle legacy colsep variable
-   $usecolsep = (defined $colsep) ? $colsep : $defcolsep;
+   my $usecolsep = (defined $colsep) ? $colsep : $defcolsep;
 
    # if last argument is a reference to a hash, parse the options
    my ($format_string, $step, $fh);
@@ -993,7 +992,7 @@ sub PDL::swcols{
            }
          } else {
            for (@p) {
-                  push @outlist,sprintf _at_1D($_,$i),$usecolsep;
+                  push @outlist,_at_1D($_,$i);
            }
          }
   }
