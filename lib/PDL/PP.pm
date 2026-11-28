@@ -1399,8 +1399,9 @@ $PDL::PP::deftbl =
       'catch inplace flag on non-implementing ops',
       sub {
         my ($name, $sig) = @_;
-        join '', map qq{  if (PDL_IS_INPLACE($_)) PDL->pdl_barf("$name: $_->inplace but not supported");\n},
-          $sig->names_in;
+        join '', map PDL::PP::pp_line_numbers(__LINE__, <<EOF), $sig->names_in;
+  if (PDL_IS_INPLACE($_)) PDL->pdl_barf("$name: $_->inplace but not supported");
+EOF
       }),
    PDL::PP::Rule->new("InplaceDocValues",
      [qw(Name SignatureObj InplaceNormalised NoExport?)],
@@ -1484,7 +1485,7 @@ EOF
          $one_arg ? "$op$sp\$$ins[0]" :
          $sp ? "$op \$$ins[0], \$$ins[1]" :
          "\$$ins[0] $op \$$ins[1]"
-       ).";", 
+       ).";",
        ["overloads the Perl '$op' operator"]
        ];
        push @vals, ["\$$ins[0] $op= \$$ins[1];", []] if $mutator && !$one_arg;
@@ -1737,8 +1738,9 @@ EOD
         }
         push @inputdecls, map "$ptypes{$_}$_=".callPerlInit($_."_SV").";", grep $outca{$_}, @args;
         my $defaults_rawcond = $ndefault ? "items == $nin_minus_default" : '';
-        my $svdecls = join '', map "\n  $_",
-          (map "SV *${_}_SV = ".(
+        my @need_decls = ((grep !$already_read{$_}, $sig->names_in),
+          $sig->names_out, @{$sig->othernames(1, 1, \%already_read)});
+        my @svdecl_vals = map +(
             !$name2cnts{$_} ? 'NULL' :
             ($argorder || (defined $otherdefaults->{$_} && !$nout)) ? "items > $name2cnts{$_}[1] ? ST($name2cnts{$_}[1]) : ".($other_out{$_} ? "sv_newmortal()" : "NULL") :
             $name2cnts{$_}[0] == ($name2cnts{$_}[1]//-1) ? "ST($name2cnts{$_}[0])" :
@@ -1747,28 +1749,36 @@ EOD
               defined $otherdefaults->{$_} ? "!($defaults_rawcond) ? ST($name2cnts{$_}[1]) : ".($other_out{$_} ? "sv_newmortal()" : "NULL") :
               "ST($name2cnts{$_}[1])"
             )
-          ).";", (grep !$already_read{$_}, $sig->names_in), $sig->names_out, @{$sig->othernames(1, 1, \%already_read)}),
-          ;
-        my $argcode =
-          indent(2, join '',
-            (map
-              "if (!${_}_SV) { $_ = ($otherdefaults->{$_}); } else ".
-              "{ ".callTypemap($_, $ptypes{$_}, $name)."; }\n",
-              grep !$argorder && exists $otherdefaults->{$_}, @{$sig->othernames(1, 1)}),
-            (map callTypemap($_, $ptypes{$_}, $name).";\n", grep !$already_read{$_}, $sig->names_in),
-            (map +("if (${_}_SV) { ".($argorder ? '' : callTypemap($_, $ptypes{$_}, $name))."; } else ")."$_ = ".callPerlInit($_."_SV").";\n", grep $out{$_} && !$already_read{$_} && !($inplace && $_ eq $inplace->[1]), @args)
-          );
-        push @preinit, qq[PDL_XS_PREAMBLE($nretval);] if $nallout;
-        push @preinit, qq{if (!(@{[join ' || ', map "(items == $_)", sort keys %valid_itemcounts]}))
+          ), @need_decls;
+        push @preinit, map PDL::PP::pp_line_numbers(__LINE__, <<EOF), 0..$#need_decls;
+  SV *$need_decls[$_]_SV = $svdecl_vals[$_];
+EOF
+        my @need_otherdefaults = grep !$argorder && exists $otherdefaults->{$_}, @{$sig->othernames(1, 1)};
+        my @need_typemaps = grep $out{$_} && !$already_read{$_} && !($inplace && $_ eq $inplace->[1]), @args;
+        my $argcode = indent(2, join '',
+          (map PDL::PP::pp_line_numbers(__LINE__, <<EOF), @need_otherdefaults),
+if (!${_}_SV) { $_ = ($otherdefaults->{$_}); } else { @{[callTypemap($_, $ptypes{$_}, $name)]}; }
+EOF
+          (map callTypemap($_, $ptypes{$_}, $name).";\n", grep !$already_read{$_}, $sig->names_in),
+          (map PDL::PP::pp_line_numbers(__LINE__, <<EOF), @need_typemaps)
+if (${_}_SV) { @{[$argorder ? '' : callTypemap($_, $ptypes{$_}, $name)]}; } else $_ = @{[callPerlInit($_."_SV")]};
+EOF
+        );
+        push @preinit, PDL::PP::pp_line_numbers(__LINE__, <<EOF) if $nallout;
+  PDL_XS_PREAMBLE($nretval);
+EOF
+        push @preinit, PDL::PP::pp_line_numbers(__LINE__, <<EOF)
+  if (!(@{[join ' || ', map "(items == $_)", sort keys %valid_itemcounts]}))
     croak("Usage: ${main::PDLOBJ}::$name(@{[
         join ",", map exists $otherdefaults->{$_} ? "$_=$otherdefaults->{$_}" :
              $out{$_} || $other_out{$_} ? "[$_]" : $_, @inargs
-    ]}) (you may leave [outputs] and values with =defaults out of list)");}
+    ]}) (you may leave [outputs] and values with =defaults out of list)");
+EOF
           unless $only_one || $argorder || ($nmaxonstack == keys(%valid_itemcounts) + $xs_arg_cnt);
         my $preamble = @preinit ? qq[\n PREINIT:@{[join "\n  ", "", @preinit]}\n INPUT:\n] : '';
         join '', qq[
 \nvoid
-pdl_run_$name(@{[join ', ', @xsargs]})$svdecls
+pdl_run_$name(@{[join ', ', @xsargs]})
 $preamble@{[join "\n  ", "", @inputdecls]}
  PPCODE:
 ], map "$_\n", $argcode;
@@ -1825,7 +1835,9 @@ EOF
         my @other_outputs = ($sig->other_io, $sig->other_out); # output OtherPars
         my $clause1 = join ';', (map "ST($_) = $outs[$_]_SV", 0 .. $#outs),
           (map "ST(@{[$_+$oc]}) = $other_outputs[$_]_SV", 0 .. $#other_outputs);
-        $clause1 ? indent(2,"PDL_XS_RETURN($clause1)\n") : '';
+        $clause1 ? PDL::PP::pp_line_numbers(__LINE__, <<EOF) : '';
+  PDL_XS_RETURN($clause1)
+EOF
       }),
 
    PDL::PP::Rule->new("NewXSHdr", ["NewXSName","SignatureObj"],
@@ -1846,17 +1858,27 @@ END
       sub {
         my($name,$sig,$gname) = @_;
         my $longpars = join ",", $sig->alldecls(0, 1);
-        my $opening = '  pdl_error PDL_err = {0, NULL, 0};';
-        my $closing = '  return PDL_err;';
-        return ["pdl_error $name($longpars) {$opening","$closing}",
+        my $opening = PDL::PP::pp_line_numbers(__LINE__, <<EOF);
+{
+  pdl_error PDL_err = {0, NULL, 0};
+EOF
+        my $closing = PDL::PP::pp_line_numbers(__LINE__, <<EOF);
+  return PDL_err;
+}
+EOF
+        ["pdl_error $name($longpars)\n", $opening, $closing,
                 "  PDL->$gname = $name;"];
       }),
    PDL::PP::Rule->new([qw(RunFuncCall RunFuncHdr)],[qw(RunFuncName SignatureObj)], sub {
         my ($func_name,$sig) = @_;
         my $shortpars = join ',', map $sig->other_is_output($_)?"&$_":$_, @{ $sig->allnames(0) };
         my $longpars = join ",", $sig->alldecls(0, 1);
-        (indent(2,"PDL->barf_if_error($func_name($shortpars));\n"),
-          "pdl_error $func_name($longpars)");
+        (PDL::PP::pp_line_numbers(__LINE__, <<EOF),
+  PDL->barf_if_error($func_name($shortpars));
+EOF
+        PDL::PP::pp_line_numbers(__LINE__, <<EOF));
+pdl_error $func_name($longpars)
+EOF
       }),
    PDL::PP::Rule->new([qw(RunFuncDecl)],[qw(RunFuncHdr VTableName)], sub {
         my ($func_hdr, $vname) = @_;
@@ -1872,12 +1894,18 @@ END
    PDL::PP::Rule::Returns->new("IgnoreTypesOf", {}),
 
    PDL::PP::Rule->new("NewXSTypeCoerceNS", ["StructName"],
-      sub { "  PDL_RETERROR(PDL_err, PDL->type_coerce($_[0]));\n" }),
+      sub {
+        PDL::PP::pp_line_numbers(__LINE__, <<EOF);
+  PDL_RETERROR(PDL_err, PDL->type_coerce($_[0]));
+EOF
+      }),
    PDL::PP::Rule::Substitute->new("NewXSTypeCoerceSubd", "NewXSTypeCoerceNS"),
 
    PDL::PP::Rule->new("NewXSRunTrans", ["StructName"], sub {
       my($trans) = @_;
-      "  PDL_RETERROR(PDL_err, PDL->make_trans_mutual($trans));\n";
+      PDL::PP::pp_line_numbers(__LINE__, <<EOF);
+  PDL_RETERROR(PDL_err, PDL->make_trans_mutual($trans));
+EOF
    }),
 
    PDL::PP::Rule->new(["StructDecl","ParamStructType"],
@@ -1901,7 +1929,10 @@ qq[pdl_error $rout(pdl_trans *$sname$extra_args) {
   pdl_error PDL_err = {0, NULL, 0};]),
     ($ptype ? "  $ptype *$pname = $sname->params; (void)$pname;\n" : ''),
     indent(2, join '', grep $_, $all_func_header, $func_header, $code),
-    "  return PDL_err;\n}";
+      PDL::PP::pp_line_numbers(__LINE__, <<EOF);
+  return PDL_err;
+}
+EOF
 }
 sub make_vfn_args {
   my ($which, $extra_args) = @_;
@@ -1921,8 +1952,9 @@ sub make_vfn_args {
    PDL::PP::Rule->new("NewXSSetTransPDLs", ["SignatureObj","StructName"], sub {
       my($sig,$trans) = @_;
       join '',
-        map "  $trans->pdls[$_->[0]] = $_->[2];\n",
-        grep !$_->[1], $sig->names_sorted_tuples;
+        map PDL::PP::pp_line_numbers(__LINE__, <<EOF), grep !$_->[1], $sig->names_sorted_tuples;
+  $trans->pdls[$_->[0]] = $_->[2];
+EOF
    }),
    PDL::PP::Rule->new("NewXSExtractTransPDLs", [qw(SignatureObj StructName MakeComp?)], sub {
       my($sig,$trans,$makecomp) = @_;
@@ -2000,11 +2032,15 @@ sub make_vfn_args {
 		      "Rule to create and initialise the private trans structure",
       sub {
         my( $sname, $vtable, $pname, $ptype ) = @_;
-        indent(2, <<EOF . ($ptype ? "$ptype *$pname = $sname->params;\n" : ""));
+        my $ret = PDL::PP::pp_line_numbers(__LINE__, <<EOF);
 if (!PDL) return (pdl_error){PDL_EFATAL, "PDL core struct is NULL, can't continue",0};
 pdl_trans *$sname = PDL->create_trans(&$vtable);
 if (!$sname) return PDL->make_error_simple(PDL_EFATAL, "Couldn't create trans");
 EOF
+        $ret .= PDL::PP::pp_line_numbers(__LINE__, <<EOF) if $ptype;
+$ptype *$pname = $sname->params;
+EOF
+        indent(2, $ret);
       }),
 
    PDL::PP::Rule->new(["RunFunc"],
@@ -2020,9 +2056,15 @@ EOF
       "Generate C function with idiomatic arg list to maybe call from XS",
       sub {
         my ($xs_c_header, @bits) = @_;
-        my $opening = '  pdl_error PDL_err = {0, NULL, 0};';
-        my $closing = '  return PDL_err;';
-        join '', "$xs_c_header {\n$opening\n", @bits, "$closing\n}\n";
+        my $opening = PDL::PP::pp_line_numbers(__LINE__, <<EOF);
+{
+  pdl_error PDL_err = {0, NULL, 0};
+EOF
+        my $closing = PDL::PP::pp_line_numbers(__LINE__, <<EOF);
+  return PDL_err;
+}
+EOF
+        join '', "$xs_c_header\n", $opening, @bits, $closing;
       }),
 
    PDL::PP::Rule->new(["XSBadIgnoreWarn"],
@@ -2033,10 +2075,11 @@ EOF
         return '' if $badflag;
         my ($pnames, $pobjs) = map $sig->$_, qw(names_sorted objs);
         my @vec_names = map $pobjs->{$_}->{FlagTemp} ? "NULL" : $_, @$pnames;
-        indent 2, join '', map "$_\n",
-          'pdl *pdls[] = {'.join(',', @vec_names).'};',
-          qq{if (PDL->any_inputs_bad(&$vname, pdls))},
-          qq{  warn("WARNING: $name does not handle bad values");}
+        PDL::PP::pp_line_numbers(__LINE__, <<EOF);
+  pdl *pdls[] = {@{[join(',', @vec_names)]}};
+  if (PDL->any_inputs_bad(&$vname, pdls))
+    warn("WARNING: $name does not handle bad values");
+EOF
       }),
 
    # internal usage, not XS - NewXSCHdrs only set if GlobalNew
