@@ -105,7 +105,7 @@ EOF
      if (dimsb[i]>=dimsa[i])
        $CROAK("Second argument must be smaller in all dimensions that first");
         ',
-        CHeader => <<'EOF',
+        CHeader => pp_line_numbers(__LINE__,<<'EOF'),
 /* Compute offset of (x,y,z,...) position in row-major list */
 static inline PDL_Indx ndim_get_offset(PDL_Indx* pos, PDL_Indx* dims, PDL_Long ndims) {
    PDL_Long i;

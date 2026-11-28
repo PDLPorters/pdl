@@ -322,7 +322,9 @@ sub PDL::med2d {
    return $c;
 }
 EOF
-        CHeader => 'PDL_TYPELIST_FLOATREAL(PDL_QSORT)',
+        CHeader => pp_line_numbers(__LINE__, <<'EOF'),
+PDL_TYPELIST_FLOATREAL(PDL_QSORT)
+EOF
         Code =>
            init_vars() .
            init_map("i") .

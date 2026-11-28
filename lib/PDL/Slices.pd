@@ -2424,7 +2424,7 @@ for (i = 1; i < $COMP(whichdims_count); i++) {
     $CROAK("dims must be unique: both dims %"IND_FLAG" and %"IND_FLAG" were %"IND_FLAG, i-1, i, $COMP(whichdims)[i]);
 }
   '),
-  CHeader => <<'END',
+  CHeader => pp_line_numbers(__LINE__, <<'END'),
 static int cmp_pdll(const void *a_,const void *b_) {
   PDL_Indx *a = (PDL_Indx *)a_; PDL_Indx *b=(PDL_Indx *)b_;
   if (*a>*b) return 1;

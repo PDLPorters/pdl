@@ -741,7 +741,9 @@ EOPM
 
 pp_add_exported('', 'minmax');
 
-my $chdr_qsort = 'PDL_TYPELIST_REAL(PDL_QSORT)';
+my $chdr_qsort = PDL::PP::pp_line_numbers(__LINE__, <<'EOF');
+PDL_TYPELIST_REAL(PDL_QSORT)
+EOF
 my $chdr_qsorti = PDL::PP::pp_line_numbers(__LINE__, <<'EOF');
 #define X(symbol, ctype, ppsym, ...) \
   static inline void qsort_ind_ ## ppsym(ctype* xx,  PDL_Indx* ix, PDL_Indx a, PDL_Indx b) { \
@@ -879,7 +881,7 @@ pp_def('medover',
        HandleBad => 1,
        Pars => 'a(n); [o]b(); [t]tmp(n);',
        Doc => projectdocs('median','medover',''),
-       CHeader => 'PDL_TYPELIST_REAL(PDL_QSORT)',
+       CHeader => $chdr_qsort,
        Code => $copy_to_temp . $find_median_average . '}',
        ); # pp_def: medover
 
@@ -898,7 +900,7 @@ value. The lower-odd median is just the lower of these two values
 and so it ALWAYS sits on an actual data value which is useful in
 some circumstances.
 	'),
-       CHeader => 'PDL_TYPELIST_REAL(PDL_QSORT)',
+       CHeader => $chdr_qsort,
        Code => $copy_to_temp . $find_median_lower . '}',
 ); # pp_def: oddmedover
 
@@ -917,7 +919,7 @@ mode is calculated.
 C<modeover> treats BAD the same as any other value:  if
 BAD is the most common element, the returned value is also BAD.
 '),
-	 CHeader => 'PDL_TYPELIST_INTEGER(PDL_QSORT)',
+	 CHeader => $chdr_qsort,
 	 Code => <<'EOCODE',
 	       PDL_Indx i = 0;
 	       PDL_Indx most = 0;
@@ -984,7 +986,7 @@ implemented here is based on the interpolation variant described at
 L<http://en.wikipedia.org/wiki/Percentile> as used by Microsoft Excel
 and recommended by NIST.
 '),
-       CHeader => 'PDL_TYPELIST_REAL(PDL_QSORT)',
+       CHeader => $chdr_qsort,
        Code => $copy_to_temp . $find_pct_interpolate . '}',
 );
 
@@ -998,7 +1000,7 @@ falls between two values, the nearest data value is the result.
 The algorithm implemented is from the textbook version described
 first at L<http://en.wikipedia.org/wiki/Percentile>.
 '),
-       CHeader => 'PDL_TYPELIST_REAL(PDL_QSORT)',
+       CHeader => $chdr_qsort,
        Code =>
 	   $copy_to_temp . '
            PDL_Indx np = PDLMAX(0,PDLMIN(nn,(nn+1)*$p()));
@@ -1041,7 +1043,7 @@ pp_def('qsort',
     HandleBad => 1,
     Inplace => 1,
     Pars => '!complex a(n); !complex [o]b(n);',
-    CHeader => 'PDL_TYPELIST_REAL(PDL_QSORT)',
+    CHeader => $chdr_qsort,
     Code => PDL::PP::pp_line_numbers(__LINE__, '
 register PDL_Indx nn = PDL_IF_BAD(0,$SIZE(n));
 char is_inplace = ($P(a) == $P(b));
