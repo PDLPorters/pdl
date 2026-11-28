@@ -61,11 +61,14 @@ subtest 'recursive +dir PDLLIB and reloader rescan' => sub {
   local $PDL::AutoLoader::Rescan = 0;
   PDL::AutoLoader::reloader();
 
+  { no warnings 'once';
   $PDL::AutoLoader::FileInfo{al_add_one} = [ $f1, (stat($f1))[9] - 10 ];
+  }
   open my $fh, '>', $f1 or die "open $f1: $!";
   print {$fh} "sub al_add_one { return \$_[0] + 100; }\n1;\n";
   close $fh;
 
+  undef &al_add_one; # so no warning
   local $PDL::AutoLoader::Rescan = 1;
   PDL::AutoLoader::reloader();
   is al_add_one(5), 105, 'reloader picked up modified .pdl file';
