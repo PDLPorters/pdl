@@ -179,8 +179,6 @@
 # define M_PI	3.14159265358979323846264338327950288
 #endif
 
-#define FFT_STR(x) FFT_STR_HELPER(x)
-#define FFT_STR_HELPER(x) #x
 #define FFT_CONCAT(x, y) FFT_CONCAT_(x, y)
 #define FFT_CONCAT_(x, y) x ## y /* second call forces arg expansion */
 
@@ -320,7 +318,6 @@ factorise (int nPass, int * kt, int *factor, int bufsiz)
 
 # define FFTN		FFT_CONCAT(fftn, FFT_SUFFIX) /* maybe trailing [fl] */
 # define FFTRADIX	FFT_CONCAT(fftradix, FFT_SUFFIX) /* maybe trailing [fl] */
-# define FFTRADIXS	FFT_STR(FFTRADIX)	/* name for error message */
 
 #define REAL_SWAP(a, b) \
   do { REALFIX tmp = a; a = b; b = tmp; } while (0)
@@ -394,9 +391,7 @@ FFTRADIX (REAL Re [],
   FFTRADIX_MALLOC(REALFIX, Sin, maxFactors); /* Sine values */
   FFTRADIX_MALLOC(int, Perm, maxPerm);
 #undef FFTRADIX_MALLOC
-  if (!Tmp || !Cos || !Sin || !Perm) FFTRADIX_RETURN( \
-    "Error: " FFTRADIXS "() - insufficient memory." \
-  );
+  if (!Tmp || !Cos || !Sin || !Perm) FFTRADIX_RETURN("insufficient memory");
 
 #ifndef FFT_RADIX4
   REALFIX s60 = SIN60;		/* sin(60 deg) */
@@ -437,7 +432,7 @@ FFTRADIX (REAL Re [],
   nFactor = factorise (nPass, &kt, factor, NFACTOR);
   /* test that nFactors is in range */
   if (nFactor > NFACTOR) {
-    FFTRADIX_RETURN("Error: " FFTRADIXS "() - exceeded number of factors\n");
+    FFTRADIX_RETURN("exceeded number of factors");
   }
 
   int ii = 0;
@@ -570,7 +565,7 @@ FFTRADIX (REAL Re [],
       default: {
         /* transform for odd factors */
  #ifdef FFT_RADIX4
-        FFTRADIX_RETURN("Error: " FFTRADIXS "(): compiled for radix 2/4 only\n");
+        FFTRADIX_RETURN("compiled for radix 2/4 only");
         break;
  #else	/* FFT_RADIX4 */
         int ispan = kspan;
@@ -649,7 +644,7 @@ FFTRADIX (REAL Re [],
             REALFIX c1 = cos (s1);
             s1 = sin (s1);
             if (jf > maxFactors)
-              FFTRADIX_RETURN("Error: " FFTRADIXS "() - exceeded number of factors\n");
+              FFTRADIX_RETURN("exceeded number of factors");
             Cos [jf - 1] = 1.0;
             Sin [jf - 1] = 0.0;
             int j = 0;
@@ -846,7 +841,7 @@ Permute_Single:
   nn = factor [kt] - 1;
   kt++;
   if (nn > maxPerm)
-    FFTRADIX_RETURN("Error: " FFTRADIXS "() - exceeded number of permutations\n");
+    FFTRADIX_RETURN("exceeded number of permutations");
 
   int jj = 0;
   for (j = 0; j < nn; j++) {
