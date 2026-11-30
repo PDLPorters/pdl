@@ -660,6 +660,8 @@ typedef struct pdl_slice_args {
 
 #define PDL_USESTRUCTVALUE(it) \
         (it->nbytes <= sizeof(it->value))
+#define PDL_USESTRUCTVALUE2(it, nbytes) \
+        (nbytes <= sizeof(it->value))
 
 #define PDLMAX(a,b) ((a) > (b) ? (a) : (b))
 #define PDLMIN(a,b) ((a) < (b) ? (a) : (b))

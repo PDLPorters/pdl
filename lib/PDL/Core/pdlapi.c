@@ -181,8 +181,8 @@ pdl_error pdl_allocdata(pdl *it) {
     return PDL_err;    /* Nothing to be done */
   if (it->state & PDL_DONTTOUCHDATA)
     return pdl_make_error_simple(PDL_EUSERERROR, "Trying to touch data of an untouchable (mmapped?) pdl");
-  char was_useheap = (ncurr > sizeof(it->value)),
-    will_useheap = (nbytes > sizeof(it->value));
+  char was_useheap = !PDL_USESTRUCTVALUE(it),
+    will_useheap = !PDL_USESTRUCTVALUE2(it, nbytes);
   if (!was_useheap && !will_useheap) {
     it->data = &it->value;
   } else if (!will_useheap) {

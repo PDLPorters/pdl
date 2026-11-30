@@ -59,8 +59,8 @@ pdl_error pdl_converttype( pdl* a, pdl_datatypes targtype ) {
     STRLEN ncurr = a->nvals * pdl_howbig(intype);
     PDL_Value value;
     char diffsize = ncurr != nbytes,
-      was_useheap = (ncurr > sizeof(value)),
-      will_useheap = (nbytes > sizeof(value));
+      was_useheap = !PDL_USESTRUCTVALUE(a),
+      will_useheap = !PDL_USESTRUCTVALUE2(a, nbytes);
 
     void *data_from_void = a->data, *data_to_void = a->data;
     if (diffsize)
