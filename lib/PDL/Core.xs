@@ -1160,13 +1160,17 @@ CODE:
   if(self->state & PDL_DONTTOUCHDATA)
     croak("Trying to touch dataref of magical (mmaped?) pdl");
   PDLDEBUG_f(printf("upd_data: "); pdl_dump(self));
-  if (keep_datasv || !PDL_USESTRUCTVALUE(self)) {
+  char was_useheap = !PDL_USESTRUCTVALUE(self),
+    will_useheap = keep_datasv || !PDL_USESTRUCTVALUE(self);
+  if (!will_useheap && self->datasv) {
+    Size_t svsize = SvCUR((SV*)self->datasv);
+    if (svsize != self->nbytes)
+      barf("Trying to upd_data but datasv now length %zu instead of %td", svsize, self->nbytes);
+  }
+  if (will_useheap) {
     self->data = SvPV_nolen((SV*)self->datasv);
   } else if (self->datasv) {
     PDLDEBUG_f(printf("upd_data zap datasv\n"));
-    Size_t svsize = SvCUR((SV*)self->datasv);
-    if (svsize != self->nbytes)
-      croak("Trying to upd_data but datasv now length %zu instead of %td", svsize, self->nbytes);
     memmove(self->data, SvPV_nolen((SV*)self->datasv), self->nbytes);
     SvREFCNT_dec(self->datasv);
     self->datasv = NULL;
