@@ -280,7 +280,7 @@ subtest 'PDL::Doc::Perldl helpers' => sub {
 
 subtest 'PDL::Doc scantree, savedb, search, and funcdocs' => sub {
   require File::Temp;
-  my $dir = File::Temp::tempdir(CLEANUP => 1);
+  my $dir = File::Temp::tempdir('PPdoc_XXXXXX', TMPDIR => 1, CLEANUP => 1);
   my $mod_dir = catfile($dir, 'PDL');
   mkdir $mod_dir or die "mkdir $mod_dir: $!";
   my $pm = catfile($mod_dir, 'SampleDoc.pm');
