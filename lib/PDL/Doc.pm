@@ -716,7 +716,7 @@ sub scantree {
       $File::Find::dir !~ /script$/ and
       $File::Find::name !~ /\.(?:pm|pod)$/;
     return if $File::Find::name =~ /(?:PP\.pm)$/ or
-      $File::Find::dir =~ m#/PP#;
+      substr($File::Find::dir, length($dir)) =~ m#/PP(?:/|$)#;
     printf "%-20s", $_.'...' if $verbose;
     $ntot += my $n = $this->scan($File::Find::name,$verbose);
     print "\t$n functions\n" if $verbose;
