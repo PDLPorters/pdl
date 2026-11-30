@@ -32,6 +32,14 @@ jobs:
 
   ci:
     runs-on: ${{ matrix.os }}
+    name: >-
+      ${{ matrix.os }} ${{ matrix.perl-version }}
+      ${{ matrix.release-test && ' release-test' || '' }}
+      ${{ matrix.coverage && ' coverage' || '' }}
+      ${{ matrix.disttest && ' disttest' || '' }}
+      ${{ matrix.eumm-blead && ' eumm-blead' || '' }}
+      ${{ matrix.test-installed && ' test-installed' || '' }}
+      ${{ matrix.use-clang && ' use-clang' || '' }}
     strategy:
       fail-fast: false
       matrix:
