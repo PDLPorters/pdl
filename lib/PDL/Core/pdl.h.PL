@@ -64,7 +64,12 @@ extern int pdl_debugging;
 #ifdef __cplusplus
 }
 #endif
-#define PDLDEBUG_f(a) do {if (pdl_debugging) { a; fflush(stdout); }} while (0)
+#ifdef WIN32 /* Strawberry Perl 5.26 gets errors otherwise with NGC */
+#define PDL_MAYBE_dTHX dTHX;
+#else
+#define PDL_MAYBE_dTHX
+#endif
+#define PDLDEBUG_f(a) do {if (pdl_debugging) { PDL_MAYBE_dTHX; a; fflush(stdout); }} while (0)
 #else
 #define PDLDEBUG_f(a)
 #endif

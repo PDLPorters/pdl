@@ -103,7 +103,7 @@ int pdl__ismagic(pdl *);
 
 pdl_magic *pdl__print_magic(pdl *it);
 
-pdl_magic *pdl_add_svmagic(pdl *,SV *);
+pdl_magic *pdl_add_svmagic(pTHX_ pdl *,SV *);
 
 /* A kind of "dowhenidle" system */
 

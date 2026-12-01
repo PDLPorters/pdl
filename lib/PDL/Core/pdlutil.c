@@ -409,6 +409,7 @@ void pdl_dump_trans_fixspace (pdl_trans *it, int nspac) {
 }
 
 void pdl_dump_fixspace(pdl *it,int nspac) {
+  dTHX;
   PDL_Indx i;
   SET_SPACE(spaces, nspac);
   printf("%sDUMPING %p     datatype: %d\n%s   State: ",spaces,it,it->datatype,spaces);

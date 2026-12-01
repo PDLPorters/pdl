@@ -912,7 +912,7 @@ pdl_avref(array_ref, class, type)
 
      av_store(dims,0,newSViv((IV) av_len(av)+1));
 
-     av_ndcheck(av,dims,0,&datalevel);
+     av_ndcheck(aTHX_ av,dims,0,&datalevel);
 
      /* printf("will make type %s\n",class); */
      /*
@@ -921,7 +921,7 @@ pdl_avref(array_ref, class, type)
      */
      ENTER; SAVETMPS;
      if (strcmp(class,"PDL") == 0) {
-        p = pdl_from_array(av,dims,type,NULL); /* populate with data */
+        p = pdl_from_array(aTHX_ av,dims,type,NULL); /* populate with data */
         RETVAL = newSV(0);
         pdl_SetSV_PDL(RETVAL,p);
      } else {
@@ -936,7 +936,7 @@ pdl_avref(array_ref, class, type)
        p = pdl_SvPDLV(psv); /* and get ndarray from returned object */
        RETVAL = psv;
        SvREFCNT_inc(psv);
-       pdl_from_array(av,dims,type,p); /* populate ;) */
+       pdl_from_array(aTHX_ av,dims,type,p); /* populate ;) */
      }
      FREETMPS; LEAVE;
      OUTPUT:
@@ -1310,7 +1310,7 @@ bind(p,c)
 	SV *c
 	PROTOTYPE: $&
 	CODE:
-		if (!pdl_add_svmagic(p,c)) croak("Failed to add magic");
+		if (!pdl_add_svmagic(aTHX_ p,c)) croak("Failed to add magic");
 		XSRETURN(0);
 
 void

@@ -10,10 +10,18 @@
 #define pdl_iterbroadcastloop pdl_iterthreadloop
 #define get_broadcastdims get_threaddims
 
+#define PERL_NO_GET_CONTEXT
 #include "EXTERN.h"   /* std perl include */
 #include "perl.h"     /* std perl include */
 #include "XSUB.h"  /* for the win32 perlCAPI crap */
 #include "ppport.h"  /* include this AFTER XSUB.h */
+
+#ifdef WIN32
+#undef malloc /* Strawberry Perl 5.26 gets errors otherwise with NGC */
+#undef realloc
+#undef free
+#include <stdlib.h>
+#endif
 
 #include <stdint.h>
 
@@ -51,8 +59,8 @@
 extern "C" {
 #endif
 
-PDL_Indx av_ndcheck(AV* av, AV* dims, int level, int *datalevel);
-pdl* pdl_from_array(AV* av, AV* dims, pdl_datatypes type, pdl* p);
+PDL_Indx av_ndcheck(pTHX_ AV* av, AV* dims, int level, int *datalevel);
+pdl* pdl_from_array(pTHX_ AV* av, AV* dims, pdl_datatypes type, pdl* p);
 pdl_error pdl_writebackdata_vaffine(pdl *it);
 pdl_error pdl_readdata_vaffine(pdl *it);
 pdl_error pdl_dim_checks(pdl_transvtable *vtable, pdl **pdls,
@@ -170,7 +178,7 @@ PDL_CORE_LIST(X)
 #undef X
 
 #define X(symbol, ctype, ppsym, ...) \
-PDL_Indx pdl_setav_ ## ppsym(ctype * pdata, AV* av, \
+PDL_Indx pdl_setav_ ## ppsym(pTHX_ ctype * pdata, AV* av, \
   PDL_Indx* pdims, PDL_Indx ndims, PDL_Indx level, ctype undefval, pdl *p);
 PDL_TYPELIST_ALL(X)
 #undef X

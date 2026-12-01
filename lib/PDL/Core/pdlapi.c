@@ -267,6 +267,7 @@ void pdl_vafftrans_remove(pdl * it, char this_one)
 /* Explicit free. Do not use, use destroy instead, which causes this
    to be called when the time is right */
 pdl_error pdl__free(pdl *it) {
+    dTHX;
     pdl_error PDL_err = {0, NULL, 0};
     PDLDEBUG_f(printf("pdl__free %p\n",it));
     PDL_CHKMAGIC(it);
@@ -408,6 +409,7 @@ pdl_error pdl_destroytransform(pdl_trans *trans, int ensure, int recurse_count)
   parent.
 */
 pdl_error pdl__destroy_recprotect(pdl *it, int recurse_count) {
+  dTHX;
   pdl_error PDL_err = {0, NULL, 0};
   int nback=0,nback2=0,nforw=0,nforw2=0;
   int nafn=0;
@@ -1092,6 +1094,7 @@ void pdl_propagate_badvalue( pdl *it ) {
       PDL_Anyval typedval;
       ANYVAL_TO_ANYVAL_NEWTYPE(it->badvalue, typedval, child->datatype);
       if (typedval.type < 0) {
+        PDL_MAYBE_dTHX;
         fprintf(stderr, "propagate_badvalue: error making typedval\n");
         return;
       }

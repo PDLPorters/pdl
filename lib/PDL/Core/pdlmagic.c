@@ -166,6 +166,7 @@ void pdl_run_delayed_magic(void) {
  */
 void *svmagic_cast(pdl_magic *mag)
 {
+	dTHX;
 	pdl_magic_perlfunc *magp = (pdl_magic_perlfunc *)mag;
 	dSP;
 	ENTER; SAVETMPS;
@@ -180,7 +181,7 @@ static pdl_magic_vtable svmagic_vtable = {
 	NULL
 };
 
-pdl_magic *pdl_add_svmagic(pdl *it,SV *func)
+pdl_magic *pdl_add_svmagic(pTHX_ pdl *it,SV *func)
 {
 	AV *av;
 	pdl_magic_perlfunc *ptr = malloc(sizeof(pdl_magic_perlfunc));

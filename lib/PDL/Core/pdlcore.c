@@ -32,20 +32,21 @@ static MGVTBL pdl_perl_extension_magic_vtbl= {
 };
 
 void pdl_SetSV_PDL ( SV *sv, pdl *it ) {
-        SV *newref;
-        if (!it->sv) {
-                MAGIC *magic;
-                newref = newRV_noinc(it->sv = newSViv(PTR2IV(it)));
-                (void)sv_bless(newref,gv_stashpv("PDL",TRUE));
-                magic= sv_magicext(it->sv, NULL, PERL_MAGIC_ext,
-                                   &pdl_perl_extension_magic_vtbl, (const char*) it, 0);
-               (void)magic; // suppress warning
-        } else {
-                newref = newRV_inc(it->sv);
-                SvAMAGIC_on(newref);
-        }
-        sv_setsv(sv,newref);
-        SvREFCNT_dec(newref);
+  dTHX; /* CORE21 - make be a param */
+  SV *newref;
+  if (!it->sv) {
+          MAGIC *magic;
+          newref = newRV_noinc(it->sv = newSViv(PTR2IV(it)));
+          (void)sv_bless(newref,gv_stashpv("PDL",TRUE));
+          magic= sv_magicext(it->sv, NULL, PERL_MAGIC_ext,
+                             &pdl_perl_extension_magic_vtbl, (const char*) it, 0);
+         (void)magic; // suppress warning
+  } else {
+          newref = newRV_inc(it->sv);
+          SvAMAGIC_on(newref);
+  }
+  sv_setsv(sv,newref);
+  SvREFCNT_dec(newref);
 }
 
 /* Size of data type information */
@@ -62,10 +63,9 @@ size_t pdl_howbig (pdl_datatypes datatype) {
    of a single scalar) scalars are automatically converted to PDLs.
 */
 pdl* pdl_SvPDLV ( SV* sv ) {
-
+   dTHX;
    pdl* ret;
    SV *sv2;
-
    if ( !SvROK(sv) ) {
       if (sv_derived_from(sv, "PDL")) /* object method called as class method */
          pdl_pdl_barf("called object method on 'PDL' or similar");
@@ -146,9 +146,9 @@ pdl* pdl_SvPDLV ( SV* sv ) {
         av_store(dims,0,newSViv( (IV) av_len(av)+1 ) );
 
         /* Pull sizes using av_ndcheck */
-        av_ndcheck(av,dims,0,&datalevel);
+        av_ndcheck(aTHX_ av,dims,0,&datalevel);
 
-        return pdl_from_array(av, dims, -1, NULL); /* -1 means pdltype autodetection */
+        return pdl_from_array(aTHX_ av, dims, -1, NULL); /* -1 means pdltype autodetection */
     } /* end of AV code */
 
     if (SvTYPE(SvRV(sv)) != SVt_PVMG)
@@ -174,6 +174,7 @@ pdl* pdl_SvPDLV ( SV* sv ) {
 
 /* Pack dims array - returns dims[] (pdl_smalloced) and ndims */
 PDL_Indx* pdl_packdims ( SV* sv, PDL_Indx *ndims ) {
+   dTHX;
    if (!(SvROK(sv) && SvTYPE(SvRV(sv))==SVt_PVAV))  /* Test */
        return NULL;
    AV *array = (AV *) SvRV(sv);   /* dereference */
@@ -189,6 +190,7 @@ PDL_Indx* pdl_packdims ( SV* sv, PDL_Indx *ndims ) {
 
 /* Pack array of pdl* - returns pdls[] (pdl_smalloced) and npdls */
 pdl ** pdl_packpdls( SV* sv, PDL_Indx *npdls ) {
+  dTHX;
   if (!SvOK(sv)) { /* undef is OK, treat as empty */
     *npdls = 0;
     return NULL;
@@ -213,6 +215,7 @@ pdl ** pdl_packpdls( SV* sv, PDL_Indx *npdls ) {
 
 /* Unpack array of pdl* into SV* */
 SV* pdl_unpackpdls( pdl **pdls, PDL_Indx npdls ) {
+   dTHX;
    AV *array = newAV();
    if (!array) return NULL;
    av_extend(array, npdls + 1);
@@ -238,13 +241,15 @@ PDL_Indx pdl_safe_indterm( PDL_Indx dsz, PDL_Indx at, char *file, int lineno)
    nice!
 */
 void* pdl_smalloc ( STRLEN nbytes ) {
-   SV* work = sv_2mortal(newSVpv("", 0));
-   SvGROW( work, nbytes);
-   return SvPV_nolen(work);
+  dTHX;
+  SV* work = sv_2mortal(newSVpv("", 0));
+  SvGROW( work, nbytes);
+  return SvPV_nolen(work);
 }
 
 /* will never be called when both `was` and `will` are false */
 void pdl__data_heapchange(pdl *it, void *data_old, PDL_Indx nbytes, PDL_Indx ncurr, char was_useheap, char will_useheap, char set_data, char resize_data) {
+  dTHX;
   if (!will_useheap) {
     /* was heap, now not */
     memmove(it->data = &it->value, data_old, PDLMIN(ncurr, nbytes));
@@ -285,6 +290,7 @@ void pdl__data_heapchange(pdl *it, void *data_old, PDL_Indx nbytes, PDL_Indx ncu
     /* ... otherwise we fall through and barf by calling \
      * the perl-level PDL::barf() or PDL::cluck() \
      */ \
+    dTHX; /* CORE21 - revisit Perl coupling: return warnings not print */ \
     dSP; \
     ENTER; \
     SAVETMPS; \
@@ -354,7 +360,7 @@ GEN_PDL_BARF_OR_WARN_I_STDARG(warn, 1)
  *  which is still Empty.
  */
 
-PDL_Indx av_ndcheck(AV* av, AV* dims, int level, int *datalevel)
+PDL_Indx av_ndcheck(pTHX_ AV* av, AV* dims, int level, int *datalevel)
 {
   PDL_Indx i, len, oldlen;
   int newdepth, depth = 0;
@@ -382,7 +388,7 @@ PDL_Indx av_ndcheck(AV* av, AV* dims, int level, int *datalevel)
       if (SvTYPE(SvRV(el)) == SVt_PVAV) {   /* It is an array reference */
 
         /* Recurse to find depth inside the array reference */
-        newdepth = 1 + av_ndcheck((AV *) SvRV(el), dims, level+1, datalevel);
+        newdepth = 1 + av_ndcheck(aTHX_ (AV *) SvRV(el), dims, level+1, datalevel);
 
       } else if ( (dest_pdl = pdl_SvPDLV(el)) ) {
         /* It is a PDL - walk down its dimension list, exactly as if it
@@ -487,7 +493,7 @@ PDL_Indx av_ndcheck(AV* av, AV* dims, int level, int *datalevel)
 }
 
 /* helper function used in pdl_from_array */
-static pdl_datatypes _detect_datatype(AV *av) {
+static pdl_datatypes _detect_datatype(pTHX_ AV *av) {
   SV **item;
   AV *array;
   PDL_Indx count, i;
@@ -498,7 +504,7 @@ static pdl_datatypes _detect_datatype(AV *av) {
     if (*item) {
       if (SvROK(*item)) {
         array = (AV*)SvRV(*item);
-        if (_detect_datatype(array) == PDL_D) {
+        if (_detect_datatype(aTHX_ array) == PDL_D) {
           return PDL_D;
         }
       }
@@ -519,7 +525,7 @@ static pdl_datatypes _detect_datatype(AV *av) {
  * Core.xs) - it breaks out to pdl_setav_<type>, below, based on the
  * type of the destination PDL.
  */
-pdl* pdl_from_array(AV* av, AV* dims, pdl_datatypes dtype, pdl* dest_pdl)
+pdl* pdl_from_array(pTHX_ AV* av, AV* dims, pdl_datatypes dtype, pdl* dest_pdl)
 {
   PDL_Indx ndims, i, level=0;
   PDL_Anyval undefval = { PDL_INVALID, {0} };
@@ -534,7 +540,7 @@ pdl* pdl_from_array(AV* av, AV* dims, pdl_datatypes dtype, pdl* dest_pdl)
   pdl_error err = pdl_setdims (dest_pdl, dest_dims, ndims);
   if (err.error) return NULL;
   if (dtype == -1) {
-    dtype = _detect_datatype(av);
+    dtype = _detect_datatype(aTHX_ av);
   }
   dest_pdl->datatype = dtype;
   err = pdl_allocdata (dest_pdl);
@@ -547,7 +553,7 @@ pdl* pdl_from_array(AV* av, AV* dims, pdl_datatypes dtype, pdl* dest_pdl)
   PDLDEBUG_f(printf("pdl_from_array type: %d\n", dtype));
   ANYVAL_FROM_SV(undefval, NULL, TRUE, dtype, FALSE);
 #define X(dtype_dest, ctype_dest, ppsym_dest, ...) \
-    pdl_setav_ ## ppsym_dest(dest_pdl->data,av,dest_dims,ndims,level, undefval.value.ppsym_dest, dest_pdl);
+    pdl_setav_ ## ppsym_dest(aTHX_ dest_pdl->data,av,dest_dims,ndims,level, undefval.value.ppsym_dest, dest_pdl);
   PDL_GENERICSWITCH(PDL_TYPELIST_ALL, dtype, X, return NULL)
 #undef X
   if (dest_pdl->has_badvalue && dest_pdl->badvalue.type != dtype)
@@ -768,7 +774,7 @@ PDL_TYPELIST_ALL(PDL_KLUDGE_COPY_X, INNERLOOP_X,)
  *   -  level is the recursion level, which is also the dimension that we are filling
  */
 #define PDL_SETAV_X(datatype_dest, ctype_dest, ppsym_dest, ...) \
-PDL_Indx pdl_setav_ ## ppsym_dest(ctype_dest* dest_data, AV* av, \
+PDL_Indx pdl_setav_ ## ppsym_dest(pTHX_ ctype_dest* dest_data, AV* av, \
                      PDL_Indx* dest_dims, PDL_Indx ndims, PDL_Indx level, ctype_dest undefval, pdl *dest_pdl) \
 { \
   PDL_Indx cursz = dest_dims[ndims-1-level]; /* we go from the highest dim inward */ \
@@ -784,7 +790,7 @@ PDL_Indx pdl_setav_ ## ppsym_dest(ctype_dest* dest_data, AV* av, \
     SV *el = (elp ? *elp : 0); \
     if ( el && SVavref(el) ) { \
       /* If the element was an AV ref, recurse to walk through that AV, one dim lower */ \
-      undef_count += pdl_setav_ ## ppsym_dest(dest_data, (AV *) SvRV(el), dest_dims, ndims, level+1, undefval, dest_pdl); \
+      undef_count += pdl_setav_ ## ppsym_dest(aTHX_ dest_data, (AV *) SvRV(el), dest_dims, ndims, level+1, undefval, dest_pdl); \
  \
     } else if ( el && SvROK(el) ) { \
       /* If the element was a ref but not an AV, then it should be a PDL */ \
@@ -847,6 +853,7 @@ PDL_TYPELIST_ALL(PDL_SETAV_X,)
 
 SV *pdl_hdr_copy(SV *hdrp) {
   /* call the perl routine _hdr_copy */
+  dTHX;
   dSP;
   ENTER;
   SAVETMPS;
@@ -890,6 +897,7 @@ Here's the flow:
   --CED 12-Apr-2003
 */
 void pdl_hdr_childcopy(pdl_trans *trans) {
+  dTHX;
   void *hdrp = NULL;
   char propagate_hdrcpy = 0;
   pdl_transvtable *vtable = trans->vtable;
@@ -1037,6 +1045,7 @@ pdl_error pdl_slice_args_parse_string(char* s, pdl_slice_args *retvalp) {
 }
 
 pdl_slice_args* pdl_slice_args_parse_sv(SV* sv) {
+  dTHX;
   /*** Make sure we got an array ref as input and extract its corresponding AV ***/
   if (!(sv && SvROK(sv) && SvTYPE(SvRV(sv))==SVt_PVAV))
     barf("slice requires an ARRAY ref containing zero or more arguments");
@@ -1197,6 +1206,7 @@ uint64_t pdl_pdl_seed(void) {
 	 * Helmut G. Katzgraber. "Random Numbers in Scientific Computing:
 	 * An Introduction". <https://arxiv.org/abs/1005.4117v1>.
 	 */
+	dTHX;
 	uint64_t s, pid;
 	/* Start of Perl-specific symbols */
 	Time_t seconds;
@@ -1209,6 +1219,7 @@ uint64_t pdl_pdl_seed(void) {
 
 /* Pack strings array - returns strings[] (pdl_smalloced) and nstrings */
 char ** pdl_packstrings ( SV* sv, PDL_Indx *nstrings ) {
+   dTHX;
    if (!(SvROK(sv) && SvTYPE(SvRV(sv))==SVt_PVAV))  /* Test */
        return NULL;
    AV *array = (AV *) SvRV(sv);   /* dereference */
