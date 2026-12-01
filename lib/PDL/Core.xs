@@ -3,6 +3,7 @@
 #include <fcntl.h>
 #endif
 
+#define PERL_NO_GET_CONTEXT
 #include "EXTERN.h"   /* std perl include */
 #include "perl.h"     /* std perl include */
 #include "XSUB.h"     /* XSUB include */
@@ -57,7 +58,7 @@ int pdl_autopthread_actual = 0;
 PDL_Indx pdl_autopthread_dim = -1;
 int pdl_autopthread_size   = 1;
 
-char *_dims_from_args(AV *av, SV **svs, IV n) {
+char *_dims_from_args(pTHX_ AV *av, SV **svs, IV n) {
   IV i;
   for (i = 0; i < n; i++) {
     SV *sv = svs[i];
@@ -89,7 +90,7 @@ char *_dims_from_args(AV *av, SV **svs, IV n) {
   return NULL;
 }
 
-static inline SV *pdl2avref(pdl *x, char flatten) {
+static inline SV *pdl2avref(pTHX_ pdl *x, char flatten) {
   int stop = 0, badflag = (x->state & PDL_BADVAL) > 0;
   volatile PDL_Anyval pdl_val = { PDL_INVALID, {0} }; /* same reason as below */
   volatile PDL_Anyval pdl_badval = { PDL_INVALID, {0} };
@@ -228,7 +229,7 @@ new_from_specification(invoc, ...)
       if (!dims_av) barf("Failed to make AV");
       dims_ref = sv_2mortal(newRV_noinc((SV *)dims_av));
       if (!dims_ref) barf("Failed to make ref to AV");
-      char *retstr = _dims_from_args(dims_av, &ST(argstart), items-argstart);
+      char *retstr = _dims_from_args(aTHX_ dims_av, &ST(argstart), items-argstart);
       if (retstr) barf("%s", retstr);
     }
     if (strcmp(SvPV_nolen(invoc), "PDL") == 0) {
@@ -826,7 +827,7 @@ SV *
 listref_c(x)
    pdl *x
   CODE:
-   RETVAL = pdl2avref(x, 1);
+   RETVAL = pdl2avref(aTHX_ x, 1);
   OUTPUT:
    RETVAL
 
@@ -1369,7 +1370,7 @@ unpdl(x)
   pdl *x
 CODE:
   pdl_barf_if_error(pdl_make_physvaffine( x ));
-  RETVAL = pdl2avref(x, 0);
+  RETVAL = pdl2avref(aTHX_ x, 0);
 OUTPUT:
   RETVAL
 
