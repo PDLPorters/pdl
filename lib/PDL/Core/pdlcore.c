@@ -686,8 +686,11 @@ PDL_Indx pdl_kludge_copy_ ## ppsym_dest(PDL_Indx dest_off, /* Offset into the de
   PDL_Indx undef_count = 0; \
   /* Can't copy into a level deeper than the number of dims in the output PDL */ \
   if (level > ndims ) { \
-    fprintf(stderr,"pdl_kludge_copy: level=%"IND_FLAG"; ndims=%"IND_FLAG"\n",level,ndims); \
-    croak("Internal error - please submit a bug report at https://github.com/PDLPorters/pdl/issues:\n  pdl_kludge_copy: Assertion failed; ndims-1-level (%"IND_FLAG") < 0!.",ndims-1-level); \
+    croak( \
+      "Internal error - please submit a bug report at https://github.com/PDLPorters/pdl/issues:\n" \
+      "  pdl_kludge_copy: Assertion failed; (ndims=%"IND_FLAG")-1-(level=%"IND_FLAG") (%"IND_FLAG") < 0!.", \
+      level, ndims, ndims-1-level \
+    ); \
   } \
   if (level >= ndims - 1) { \
     /* We are in as far as we can go in the destination PDL, so direct copying is in order. */ \
@@ -833,9 +836,7 @@ PDL_Indx pdl_setav_ ## ppsym_dest(ctype_dest* dest_data, AV* av, \
   /* If the Perl scalar PDL::debug is set, announce padding */ \
   if (level==0 && undef_count) { \
     if (SvTRUE(get_sv("PDL::debug",0))) { \
-      fflush(stdout); \
-      fprintf(stderr,"Warning: pdl_setav_" #ppsym_dest " converted undef to $PDL::undefval (%g) %"IND_FLAG" time%s\\n",(double)undefval,undef_count,undef_count==1?"":"s"); \
-      fflush(stderr); \
+      warn("Warning: pdl_setav_" #ppsym_dest " converted undef to $PDL::undefval (%g) %"IND_FLAG" time%s\\n",(double)undefval,undef_count,undef_count==1?"":"s"); \
     } \
   } \
   return undef_count; \
