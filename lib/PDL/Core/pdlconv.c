@@ -103,19 +103,8 @@ pdl_error pdl_converttype( pdl* a, pdl_datatypes targtype ) {
     if (diffsize) {
       if (!was_useheap && !will_useheap) {
         memmove(&a->value, data_to_void, nbytes);
-      } else if (!will_useheap) {
-        /* was heap, now not */
-        memmove(a->data = &a->value, data_to_void, nbytes);
-        SvREFCNT_dec((SV*)a->datasv);
-        a->datasv = NULL;
-      } else {
-        /* now change to be heap */
-        if (a->datasv == NULL)
-          a->datasv = newSVpvn("", 0);
-        (void)SvGROW((SV*)a->datasv, nbytes);
-        SvCUR_set((SV*)a->datasv, nbytes);
-        memmove(a->data = SvPV_nolen((SV*)a->datasv), data_to_void, nbytes);
-      }
+      } else
+        pdl__data_heapchange(a, data_to_void, nbytes, ncurr, was_useheap, will_useheap, 1, 1);
     }
 
     a->datatype = targtype;

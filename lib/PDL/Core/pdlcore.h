@@ -60,6 +60,7 @@ pdl_error pdl_dim_checks(pdl_transvtable *vtable, pdl **pdls,
   PDL_Indx *ind_sizes, char load_only);
 PDL_Indx pdl_get_offset(PDL_Indx* pos, PDL_Indx* dims, PDL_Indx *incs, PDL_Indx offset, PDL_Indx ndims);
 pdl_error pdl_propagate_badflag_dir(pdl *it, int newval, char is_fwd, int recurse_count);
+void pdl__data_heapchange(pdl *it, void *data_old, PDL_Indx nbytes, PDL_Indx ncurr, char was_useheap, char will_useheap, char set_data, char resize_data);
 
 /* pdlutil.c */
 typedef enum {

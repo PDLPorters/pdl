@@ -243,6 +243,27 @@ void* pdl_smalloc ( STRLEN nbytes ) {
    return SvPV_nolen(work);
 }
 
+/* will never be called when both `was` and `will` are false */
+void pdl__data_heapchange(pdl *it, void *data_old, PDL_Indx nbytes, PDL_Indx ncurr, char was_useheap, char will_useheap, char set_data, char resize_data) {
+  if (!will_useheap) {
+    /* was heap, now not */
+    memmove(it->data = &it->value, data_old, PDLMIN(ncurr, nbytes));
+    SvREFCNT_dec((SV*)it->datasv);
+    it->datasv = NULL;
+  } else {
+    /* now change to be heap */
+    if (it->datasv == NULL)
+      it->datasv = newSVpvn("", 0);
+    if (resize_data) {
+      (void)SvGROW((SV*)it->datasv, nbytes);
+      SvCUR_set((SV*)it->datasv, nbytes);
+    }
+    if (data_old && !was_useheap)
+      memmove(SvPV_nolen((SV*)it->datasv), data_old, PDLMIN(ncurr, nbytes));
+    if (set_data) it->data = SvPV_nolen((SV*)it->datasv);
+  }
+}
+
 /*********** Stuff for barfing *************/
 /*
    This routine barfs/warns in a thread-safe manner. If we're in the main thread,

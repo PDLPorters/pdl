@@ -185,22 +185,8 @@ pdl_error pdl_allocdata(pdl *it) {
     will_useheap = !PDL_USESTRUCTVALUE2(it, nbytes);
   if (!was_useheap && !will_useheap) {
     it->data = &it->value;
-  } else if (!will_useheap) {
-    /* was heap, now not */
-    void *data_old = it->data;
-    memmove(it->data = &it->value, data_old, PDLMIN(ncurr, nbytes));
-    SvREFCNT_dec((SV*)it->datasv);
-    it->datasv = NULL;
-  } else {
-    /* now change to be heap */
-    if (it->datasv == NULL)
-      it->datasv = newSVpvn("", 0);
-    (void)SvGROW((SV*)it->datasv, nbytes);
-    SvCUR_set((SV*)it->datasv, nbytes);
-    if (it->data && !was_useheap)
-      memmove(SvPV_nolen((SV*)it->datasv), it->data, PDLMIN(ncurr, nbytes));
-    it->data = SvPV_nolen((SV*)it->datasv);
-  }
+  } else
+    pdl__data_heapchange(it, it->data, nbytes, ncurr, was_useheap, will_useheap, 1, 1);
   if (nbytes > ncurr) memset(it->data + ncurr, 0, nbytes - ncurr);
   it->nbytes = nbytes;
   it->state |= PDL_ALLOCATED;
