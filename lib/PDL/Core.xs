@@ -1136,21 +1136,21 @@ OUTPUT:
 
 SV *
 get_dataref(self)
-	pdl *self
-	CODE:
-	PDLDEBUG_f(printf("get_dataref %p\n", self));
-	pdl_barf_if_error(pdl_make_physical(self));
-	if (!self->datasv) {
-	  PDLDEBUG_f(printf("get_dataref no datasv\n"));
-	  self->datasv = newSVpvn("", 0);
-	  (void)SvGROW((SV *)self->datasv, self->nbytes);
-	  SvCUR_set((SV *)self->datasv, self->nbytes);
-	  memmove(SvPV_nolen((SV*)self->datasv), self->data, self->nbytes);
-	}
-	RETVAL = newRV(self->datasv);
-	PDLDEBUG_f(printf("get_dataref end: "); pdl_dump(self));
-	OUTPUT:
-	RETVAL
+  pdl *self
+CODE:
+  PDLDEBUG_f(printf("get_dataref %p\n", self));
+  pdl_barf_if_error(pdl_make_physical(self));
+  if (!self->datasv) {
+    PDLDEBUG_f(printf("get_dataref no datasv\n"));
+    self->datasv = newSVpvn("", 0);
+    (void)SvGROW((SV *)self->datasv, self->nbytes);
+    SvCUR_set((SV *)self->datasv, self->nbytes);
+    memmove(SvPV_nolen((SV*)self->datasv), self->data, self->nbytes);
+  }
+  RETVAL = newRV(self->datasv);
+  PDLDEBUG_f(printf("get_dataref end: "); pdl_dump(self));
+OUTPUT:
+  RETVAL
 
 void
 upd_data(self, keep_datasv=0)
@@ -1160,22 +1160,22 @@ CODE:
   if(self->state & PDL_DONTTOUCHDATA)
     croak("Trying to touch dataref of magical (mmaped?) pdl");
   PDLDEBUG_f(printf("upd_data: "); pdl_dump(self));
-  char was_useheap = !PDL_USESTRUCTVALUE(self),
+  char was_useheap = !!self->datasv,
     will_useheap = keep_datasv || !PDL_USESTRUCTVALUE(self);
   if (!will_useheap && self->datasv) {
     Size_t svsize = SvCUR((SV*)self->datasv);
     if (svsize != self->nbytes)
       barf("Trying to upd_data but datasv now length %zu instead of %td", svsize, self->nbytes);
   }
-  if (will_useheap) {
-    self->data = SvPV_nolen((SV*)self->datasv);
-  } else if (self->datasv) {
+  if (!will_useheap && !was_useheap) {
+    PDLDEBUG_f(printf("upd_data datasv gone, maybe reshaped\n"));
+  } else if (!will_useheap) {
     PDLDEBUG_f(printf("upd_data zap datasv\n"));
     memmove(self->data, SvPV_nolen((SV*)self->datasv), self->nbytes);
     SvREFCNT_dec(self->datasv);
     self->datasv = NULL;
-  } else {
-    PDLDEBUG_f(printf("upd_data datasv gone, maybe reshaped\n"));
+  } else if (self->datasv) {
+    self->data = SvPV_nolen((SV*)self->datasv);
   }
   pdl_barf_if_error(pdl_changed(self, PDL_PARENTDATACHANGED, 0));
   PDLDEBUG_f(printf("upd_data end: "); pdl_dump(self));
