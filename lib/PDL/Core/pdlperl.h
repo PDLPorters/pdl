@@ -109,7 +109,7 @@ static inline pdl *PDL_XS_pdlinit(pTHX_ char *objname, HV *bless_stash, SV *to_p
         } \
         sv2 = get_sv("PDL::undefval",1); \
         if ((warn_undef) && SvIV(get_sv("PDL::debug",1))) \
-            fprintf(stderr,"Warning: SvPDLV converted undef to $PDL::undefval (%" NVgf ").\n",SvNV(sv2)); \
+            warn("Warning: SvPDLV converted undef to $PDL::undefval (%" NVgf ").\n",SvNV(sv2)); \
         if (PDL_SV_IS_UNDEF(sv2)) { \
             outany.type = (pdl_datatypes)(forced_type >=0 ? forced_type : PDL_B); \
             outany.value.H = 0; \
