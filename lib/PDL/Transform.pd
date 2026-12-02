@@ -404,8 +404,8 @@ sub invert {
 pp_add_exported('map');
 pp_def('map',
         Pars=>'k0()',  # Dummy to set type (should match the type of "in").
-        OtherPars=>'pdl *in; pdl *out; pdl *map; SV *boundary; SV *method;
-                    long big; double blur; double sv_min; char flux; SV *bv',
+        OtherPars=>'pdl *in; pdl *out; pdl *map; char *boundary; char *method;
+                    long big; double blur; double sv_min; char flux; double bv',
         HandleBad => 1,
         CHeader => pp_line_numbers(__LINE__, <<'+==EOD_map_auxiliary=='),
 /*
@@ -637,7 +637,7 @@ static inline PDL_Double PDL_xform_aux ( pdl *map, PDL_Indx *coords, PDL_Double 
  PDL_Double sv_min;         /* minimum singular value                   */
  char flux;                 /* Flag to indicate flux conservation       */
  PDL_Indx i;
- $GENERIC() badval = SvNV($COMP(bv));
+ $GENERIC() badval = $COMP(bv);
  #define HANNING_LOOKUP_SIZE 2500
  static PDL_Double hanning_lookup[HANNING_LOOKUP_SIZE + 2];
  static int needs_hanning_calc = 1;
@@ -657,9 +657,8 @@ static inline PDL_Double PDL_xform_aux ( pdl *map, PDL_Indx *coords, PDL_Double 
  * Fill in the boundary condition array
  */
  {
-  char *bstr;
-  STRLEN blen;
-  bstr = SvPV($COMP(boundary),blen);
+  char *bstr = $COMP(boundary);
+  size_t blen = strlen(bstr);
 
   if (blen == 0) {
     /* If no boundary is specified then every dim gets truncated */
@@ -711,9 +710,8 @@ static inline PDL_Double PDL_xform_aux ( pdl *map, PDL_Indx *coords, PDL_Double 
  flux   = $COMP(flux) != 0;
 
  {
-  char *mstr;
-  STRLEN mlen;
-  mstr = SvPV($COMP(method),mlen);
+  char *mstr = $COMP(method);
+  size_t mlen = strlen(mstr);
 
   if (mlen==0)
         method = 'h';
