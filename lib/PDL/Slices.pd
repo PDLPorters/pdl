@@ -559,7 +559,7 @@ to tease out the algorithm.
 EOD
 
 pp_def('rangeb',
-        OtherPars => 'pdl *ind_pdl; SV *size_sv; SV *boundary_sv',
+        OtherPars => 'pdl *ind_pdl; SV *size_sv; char *boundary_str',
         Doc => <<'EOD',
 =for ref
 
@@ -644,9 +644,8 @@ switch(ind_pdl->datatype) {
  * Fill in the boundary condition array
  */
 {
-  char *bstr;
-  STRLEN blen;
-  bstr = SvPV(boundary_sv,blen);
+  char *bstr = boundary_str;
+  size_t blen = strlen(boundary_str);
 
   if(blen == 0) {
     /* If no boundary is specified then every dim gets forbidden */
