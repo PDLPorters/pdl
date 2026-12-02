@@ -285,6 +285,8 @@ pp_def('pnminraw',
 	  $SIZE(llen) = $COMP(isbin) ? ($SIZE(m)+7) / 8 : $SIZE(m) * sizeof($GENERIC());
 	',
 	Code => '
+dTHX;
+broadcastloop %{
 /* with top to bottom inversion */
 loop (n=::-1) %{
   if (PerlIO_read($COMP(fp),$P(buf),$SIZE(llen)) != $SIZE(llen))
@@ -303,6 +305,7 @@ loop (n=::-1) %{
     $GENERIC() *gbp = ($GENERIC()*)$P(buf);
     loop(m) %{ $im() = *gbp++; %}
   }
+%}
 %}
 ', Doc => '
 =for ref
@@ -324,6 +327,7 @@ pp_def( 'pnminascii',
 	GenericTypes => [qw(B U S L)],
 	CHeader => qq{#include "get.h"\n},
 	Code => q?
+		 dTHX;
 		 int ns = $SIZE(n), s, i;
 		 switch ($COMP(format)) {
 		 case PBM:
@@ -390,6 +394,7 @@ pp_def(	'pnmout',
 	OtherPars => "int israw; int isbin; PerlIO *fp",
 	GenericTypes => [qw(B U S L)],
 	Code => '
+		 dTHX;
 		 if ($COMP(israw)) {
 		    if ($COMP(isbin)) {
 			broadcastloop %{

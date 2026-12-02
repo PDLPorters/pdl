@@ -1212,6 +1212,8 @@ pp_def('repulse',
     double d;
   ',
   Code => <<'EOF',
+dTHX;
+broadcastloop %{
 double a = $COMP(a);
 double b = $COMP(b);
 double c = $COMP(c);
@@ -1278,6 +1280,7 @@ loop(np) %{
   }
 %}
 hv_undef(hv);
+%}
 EOF
   Doc => <<'EOF',
 =for ref
