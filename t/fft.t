@@ -50,7 +50,7 @@ fft($pd);
 ifft($pd);
 is_pdl $pc, $pb->zeroes, "fft zeroes";
 is_pdl $pd->im, $pb->zeroes, "fft zeroes using complex ndarrays";
-is_pdl $pa, $pb, "original image recovered";
+is_pdl $pb, $pa, "original image recovered";
 }
 
 {
@@ -66,16 +66,16 @@ my $pc = $pb->zeroes;
 my $pd=czip($pb, $pc);
 fftnd($pb,$pc); ifftnd($pb,$pc);
 is_pdl $pc, $pb->zeroes, "fftnd zeroes";
-is_pdl $pa, $pb, "fftnd real image";
+is_pdl $pb, $pa, "fftnd real image";
 fftnd($pd); ifftnd($pd);
 is_pdl $pd, $pb, "fftnd native complex image with imag zeroes";
 }
 
 {
-my $pb = $pa->slice("1:35,1:69");
+my $pb = $pa->slice("1:35,1:69")->sever;
 my $pc = $pb->copy; fftnd($pb,$pc); ifftnd($pb,$pc);
 is_pdl $pc, $pb, "fftnd real and imaginary";
-is_pdl $pa->slice("1:35,1:69"), $pb, "fftnd original restored";
+is_pdl $pb, $pa->slice("1:35,1:69"), "fftnd original restored";
 }
 
 {
@@ -83,7 +83,7 @@ my $pb = $pa->copy;
 # Test real ffts
 realfft($pb);
 realifft($pb);
-is_pdl $pa, $pb, "realfft";
+is_pdl $pb, $pa, "realfft";
 }
 
 # Test that errors are properly caught
