@@ -662,7 +662,7 @@ FFTRADIX (REAL Re [],
               CPLXFIX K = Re_Data (kk) + I*(Im_Data (kk)), a = K;
               int k1 = kk;
               int k2 = kk + ispan;
-              int j = 1;
+              int j = 0;
               k1 += kspan;
               do {
                 k2 -= kspan;
@@ -677,24 +677,24 @@ FFTRADIX (REAL Re [],
               Im_Data (kk) = cimag(K);
               k1 = kk;
               k2 = kk + ispan;
-              j = 1;
+              j = 0;
               do {
                 CPLXFIX cplx_j = 0.0;
                 k1 += kspan;
                 k2 -= kspan;
-                int jj = j-1;
+                int jj = j;
                 K = a;
-                int k = 1;
+                int k = 0;
                 do {
                   K += Tmp [k] * Cos [jj];
                   k++;
                   cplx_j += Tmp [k] * Sin [jj];
                   k++;
-                  jj += j;
+                  jj += j+1;
                   if (jj > jf-1)
                     jj -= jf;
-                } while (k < jf);
-                k = jf - j;
+                } while (k < jf-1);
+                k = jf - (j+1);
                 CPLXFIX t_k1 = K + I*cplx_j;
                 Re_Data (k1) = creal(t_k1);
                 Im_Data (k1) = cimag(t_k1);
@@ -702,7 +702,7 @@ FFTRADIX (REAL Re [],
                 Re_Data (k2) = creal(t_k2);
                 Im_Data (k2) = cimag(t_k2);
                 j++;
-              } while (j < k);
+              } while (j < k-1);
               kk += ispan;
             } while (kk <= nn);
             kk -= nn;
