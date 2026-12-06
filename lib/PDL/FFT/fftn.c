@@ -752,28 +752,30 @@ FFTRADIX (REAL Re [],
 Permute_Results:
   Perm [0] = ns;
   if (kt) {
-    int k = kt + kt;
-    if (k >= nFactor)
-      k--;
-    Perm [k+1] = jc;
-    int j = 0;
-    do {
-      Perm [j+1] = Perm [j] / factor [j];
-      Perm [k] = Perm [k+1] * factor [j];
-      j++;
-      k--;
-    } while (j < k);
-    int k3 = Perm [k+1];
+    int k3;
+    {
+      int k = kt + kt;
+      if (k >= nFactor)
+        k--;
+      Perm [k+1] = jc;
+      int j = 0;
+      do {
+        Perm [j+1] = Perm [j] / factor [j];
+        Perm [k] = Perm [k+1] * factor [j];
+        j++;
+        k--;
+      } while (j < k);
+      k3 = Perm [k+1];
+    }
     kspan = Perm [1];
     int kk = jc + 1;
     int k2 = kspan + 1;
-    j = 0;
     if (nPass != nTotal) {
       /* permutation for multivariate transform */
       Permute_Multi:
       do {
         do {
-          k = kk + jc;
+          int k = kk + jc;
           do {
             REAL_SWAP(Re_Data(kk), Re_Data(k2));
             REAL_SWAP(Im_Data(kk), Im_Data(k2));
@@ -787,6 +789,7 @@ Permute_Results:
         kk = kk - nt + jc;
       } while (k2 < ns);
       do {
+        int j = 0;
         do {
           k2 -= Perm [j];
           j++;
@@ -810,12 +813,12 @@ Permute_Single:
         k2 += kspan;
       } while (k2 < ns);
       do {
+        int j = 0;
         do {
           k2 -= Perm [j];
           j++;
           k2 = k2 + Perm [j+1];
         } while (k2 > Perm [j]);
-        j = 0;
         do {
           if (kk < k2)
             goto Permute_Single;
