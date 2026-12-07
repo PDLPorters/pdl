@@ -785,15 +785,14 @@ Permute_Results:
           kk += (ns - jc);
           k2 += (ns - jc);
         } while (kk < nt);
-        k2 = k2 - nt + kspan;
-        kk = kk - nt + jc;
+        k2 -= nt - kspan;
+        kk -= nt - jc;
       } while (k2 < ns);
       do {
         int j = 0;
         do {
-          k2 -= Perm [j];
-          j++;
-          k2 = k2 + Perm [j+1];
+          k2 -= Perm [j++];
+          k2 += Perm [j+1];
         } while (k2 > Perm [j]);
         j = 0;
         do {
@@ -829,6 +828,9 @@ Permute_Single:
     }
     jc = k3;
   }
+
+  Re++; /* undo Fortran-based 1-indexing */
+  Im++;
 
   if ((kt << 1) + 1 >= nFactor)
     FFTRADIX_RETURN(NULL);
@@ -882,8 +884,6 @@ Permute_Single:
   }
 
   maxFactors *= inc;
-  Re++; /* undo Fortran-based 1-indexing */
-  Im++;
 
   /* reorder a and b, following the permutation cycles */
   while (nt >= ispan) {
