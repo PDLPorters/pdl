@@ -32,6 +32,69 @@ subtest norm => sub {
   is_pdl $x, $exp, 'norm works inplace';
 };
 
+subtest softmax => sub {
+  my $x = pdl(1, 2, 3);
+  my $e = exp($x - $x->max);
+  my $expected = $e / $e->sum;
+  is_pdl $x->softmax, $expected, '1D double softmax';
+
+  my $i = long(1, 2, 3);
+  is_pdl $i->softmax, $expected, 'integer input promoted to double';
+
+  my $big = pdl(1000, 1001, 1002);
+  is_pdl $big->softmax, $expected, 'numerically stable on large double logits';
+
+  my $big_f = float(100, 101, 102);
+  is_pdl $big_f->softmax, float($expected), 'numerically stable on large float logits (> 89)';
+
+  my $neg = pdl(-100, -99, -98);
+  is_pdl $neg->softmax, $expected, 'all-negative logits handled accurately';
+
+  my $mat = pdl([[1, 2, 3], [0, 0, 0]]);
+  my $exp_mat = pdl([$expected->list], [1/3, 1/3, 1/3]);
+  is_pdl $mat->softmax, $exp_mat, '2D broadcasting over dim 0';
+
+  my $batch = (sequence(float, 64, 8) % 13) - 6;
+  my $batch_e = ($batch - $batch->maxover->dummy(0))->exp;
+  my $batch_ref = $batch_e / $batch_e->sumover->dummy(0);
+  is_pdl $batch->softmax, $batch_ref, 'batched 2D float softmax matches reference';
+
+  my $out = zeroes(double, 3);
+  softmax($x, $out);
+  is_pdl $out, $expected, 'explicit [o] output ndarray';
+
+  is_pdl pdl([42])->softmax, pdl([1]), '1-element softmax is 1';
+
+  my $be_sm = pdl(3, 2)->softmax;
+  for my $t (float, double, ldouble) {
+    my $tname = $t->ioname;
+    my $v = pdl($t, 3, 1, 2);
+    my $ve = pdl($t, $expected->at(2), $expected->at(0), $expected->at(1));
+    is_pdl $v->softmax, $ve, "1D $tname softmax (non-monotonic)";
+
+    my $ip = $v->copy;
+    $ip->inplace->softmax;
+    is_pdl $ip, $ve, "$tname softmax works inplace";
+
+    is_pdl zeroes($t, 0)->softmax, zeroes($t, 0), "empty 0-element $tname softmax";
+
+    my $b = pdl($t, '3 BAD 2');
+    my $b_exp = pdl($t, $be_sm->at(0), 0, $be_sm->at(1))->setbadat(1);
+    is_pdl $b->softmax, $b_exp, "$tname softmax skips and propagates BAD values";
+
+    my $b_ip = $b->copy;
+    $b_ip->inplace->softmax;
+    is_pdl $b_ip, $b_exp, "$tname softmax works inplace with BAD values";
+
+    my $all_bad = pdl($t, 'BAD BAD BAD');
+    is_pdl $all_bad->softmax, $all_bad, "$tname all-BAD vector stays all-BAD";
+
+    my $empty_bad = zeroes($t, 0);
+    $empty_bad->badflag(1);
+    is_pdl $empty_bad->softmax, $empty_bad, "$tname empty BAD vector stays empty";
+  }
+};
+
 subtest glue => sub {
     my $x = xvals( 2, 2, 2 );
     my $y = yvals( 2, 2, 2 );

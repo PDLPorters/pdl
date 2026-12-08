@@ -2,6 +2,7 @@ use strict;
 use warnings;
 use PDL::Types qw(ppdefs_all types);
 my $F = [map $_->ppsym, grep $_->real && !$_->integer, types()];
+my $RF = [(grep $_ ne 'D', @$F), 'D']; # real floats, default to D if non-float given
 my $AF = [map $_->ppsym, grep !$_->integer, types];
 $AF = [(grep $_ ne 'D', @$AF), 'D']; # so defaults to D if non-float given
 
@@ -447,6 +448,65 @@ if (sum > 0) {
                else              ,) { $norm() = $vec(); }
   %}
 }
+EOF
+);
+
+pp_def('softmax',
+       HandleBad => 1,
+       Inplace => 1,
+       Pars => 'logits(n); [o] probs(n)',
+       GenericTypes => $RF,
+       Doc => <<'EOD',
+=for ref
+
+Computes the numerically stable softmax function along dimension 0.
+
+=for example
+
+  my $logits = pdl(1, 2, 3);
+  my $probs  = $logits->softmax;  # [0.09003, 0.24473, 0.66524]
+
+For each vector along dimension 0, subtracts the maximum value before
+exponentiating to avoid floating-point overflow:
+
+  softmax(x)_i = exp(x_i - max(x)) / sum_j(exp(x_j - max(x)))
+
+Integer inputs are promoted to C<double>. Supports broadcasting across
+higher dimensions and optional C<[o]> output ndarrays.
+
+See also L</norm>, L<PDL::Ufunc/sumover>.
+EOD
+       BadDoc => <<'EOB',
+Bad values are ignored when computing the maximum and normalising sum,
+and are propagated to the corresponding output elements. If all elements
+in a vector are bad, the entire output vector is set bad.
+EOB
+       Code => <<'EOF',
+$GENERIC() max_val = 0;
+int have_val = 0;
+loop(n) %{
+  PDL_IF_BAD(if ($ISBAD(logits())) continue;,)
+  $GENERIC() v = $logits();
+  if (have_val && v <= max_val) continue;
+  max_val = v;
+  have_val = 1;
+%}
+if (!have_val) {
+  PDL_IF_BAD(loop(n) %{ $SETBAD(probs()); %},)
+  continue;
+}
+$GENERIC() sum = 0;
+loop(n) %{
+  PDL_IF_BAD(if ($ISBAD(logits())) { $SETBAD(probs()); continue; },)
+  $GENERIC() e = $TFDE(expf,exp,expl)($logits() - max_val);
+  $probs() = e;
+  sum += e;
+%}
+$GENERIC() inv_sum = 1.0 / sum;
+loop(n) %{
+  PDL_IF_BAD(if ($ISBAD(probs())) continue;,)
+  $probs() *= inv_sum;
+%}
 EOF
 );
 
