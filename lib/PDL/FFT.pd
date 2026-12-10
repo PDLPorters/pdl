@@ -125,7 +125,8 @@ pp_def('factorise',
   Doc=><<'EOF',
 =for ref
 
-Calculate the prime factors for each given integer.
+Calculate the prime factors for each given integer (for these
+purposes, 4 is considered prime since it's for an FFT).
 
 Each scalar of input makes a row of output, with the rest of the
 row set to 1. This means C<< $out->prodover >> will produce the
