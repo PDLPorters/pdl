@@ -239,13 +239,13 @@ pdl_error pdl_dim_checks(
       if (j >= ndims && isoutput && ind_sz != 1)
         return pdl_param_error(vtable,i,
           pdls, nimpl, creating,
-          "index '%s' size %"IND_FLAG", can't broadcast over output ndarray with size > 1",
+          "index '%s' size %"IND_FLAG", can't broadcast over output ndarray with size != 1",
           vtable->ind_names[ind_id], ind_sz
         );
       if (isoutput && ind_sz != 1 && pdl->vafftrans && pdl->vafftrans->incs[j] == 0)
         return pdl_param_error(vtable,i,
           pdls, nimpl, creating,
-          "index '%s' size %"IND_FLAG", can't broadcast over dummy dim with size > 1",
+          "index '%s' size %"IND_FLAG", can't broadcast over output ndarray dummy dim with size != 1",
           vtable->ind_names[ind_id], ind_sz
         );
       if (j < ndims && ind_sz != dims[j] && (isoutput || dims[j] != 1))
@@ -287,7 +287,7 @@ static pdl_error pdl_broadcast_dim_checks(
         if (isoutput && broadcast->dims[nth] != 1)
           return pdl_param_error(vtable,nth,
             pdls, nimpl, creating,
-            "implicit dim %"IND_FLAG" size %"IND_FLAG", can't broadcast over output ndarray with size > 1",
+            "implicit dim %"IND_FLAG" size %"IND_FLAG", can't broadcast over output ndarray with size != 1",
             nth, broadcast->dims[nth]
           );
         continue;
