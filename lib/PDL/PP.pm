@@ -730,13 +730,14 @@ sub _file_same {
   s/^[^\n]*#line[^\n]*?\n//gm for $from_text, (my $to_text = $to_map);
   $from_text eq $to_text;
 }
+use Encode qw(encode);
 sub _write_file {
   my ($file, $text) = @_;
   $text = _pp_linenumber_fill($file, $text);
   return if -f $file && _file_same($text, $file);
   open my $fh, '>', $file or confess "open $file: $!";
   binmode $fh; # to guarantee length will be same for same contents
-  print $fh $text;
+  print $fh encode('UTF-8', $text, Encode::FB_CROAK);
 }
 
 sub printxsc {
