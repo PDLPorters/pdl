@@ -415,4 +415,10 @@ subtest 'wfits/rfits binary/ASCII tables and RICE_1 compression' => sub {
     is_pdl rfits($zfile), $img, { atol => 0, test_name => 'RICE_1 compressed FITS round-trip' };
 };
 
+subtest 'rfits ASCII tables' => sub {
+  my $ra = rfits('t/asciitable.fits');
+  my $got = [ sort keys %$ra ];
+  is_deeply $got, [qw(LABEL X Y hdr tbl)], 'ASCII table col name trimmed' or diag explain $got;
+};
+
 done_testing();

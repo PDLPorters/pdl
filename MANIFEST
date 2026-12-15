@@ -181,6 +181,7 @@ script/perldl
 script/pptemplate
 t/00-report-prereqs.t
 t/01-pptest.t
+t/asciitable.fits
 t/autoload.t
 t/autoload_func.pdl
 t/bad.t
@@ -190,13 +191,16 @@ t/clump.t
 t/compression.t
 t/constants.t
 t/constructor.t
+t/core-dev.t
 t/core.t
 t/cpp-headers.t
 t/croak.t
+t/dbg.t
 t/demos.t
 t/diskcache.t
 t/doc.t
 t/dumper.t
+t/exporter.t
 t/fastraw.t
 t/fft.t
 t/fits-noafh.t
@@ -226,6 +230,7 @@ t/niceslice-utilcall.t
 t/niceslice.t
 t/ops-bitwise.t
 t/ops.t
+t/options.t
 t/pdl_from_string.t
 t/pdlchar.t
 t/pic-rim.t
@@ -274,7 +279,3 @@ utils/address-pseudonymise
 utils/doc-pp
 utils/harness
 utils/perldlpp.pl
-t/dbg.t
-t/exporter.t
-t/options.t
-t/core-dev.t

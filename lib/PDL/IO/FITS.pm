@@ -426,23 +426,18 @@ sub PDL::rfits {
      ## Cheesy but fast.
 
      hdr_legacy: { do {
-       no strict 'refs';
        # skip if the first eight characters are ' '
        # - as seen in headers from the DSS at STScI
        if (substr($line,0,8) ne " " x 8) { # If non-blank
-
-          $name = (split(' ',substr($line,0,8)))[0];
-
-          $rest = substr($line,8);
-
-          if ($name =~ m/^HISTORY/) {
-	         push @history, $rest;
-          } else {
-	         $$foo{$name} = "";
-
-	         $$foo{$name}=$1 if $rest =~ m|^= +([^\/\' ][^\/ ]*) *( +/(.*))?$| ;
-	         $$foo{$name}=$1 if $rest =~ m|^= \'(.*)\' *( +/(.*))?$| ;
-          }
+         ($name) = split ' ',substr($line,0,8);
+         $rest = substr($line,8);
+         if ($name =~ m/^HISTORY/) {
+           push @history, $rest;
+         } else {
+           $$foo{$name} = "";
+           $$foo{$name}=$1 if $rest =~ m|^= +([^\/\' ][^\/ ]*) *( +/(.*))?$| ;
+           $$foo{$name}=$1 if $rest =~ m|^= \'(.*)\' *( +/(.*))?$| ;
+         }
        } # non-blank
        last hdr_legacy if ((defined $name) && $name eq "END");
        $nbytes += read $fh, $line, 80;
@@ -914,15 +909,18 @@ sub _rfits_bintable ($$$$) {
 
   for my $i(1..$hdr->{TFIELDS}) {
     my $iter;
-    my $name = $tmp->[$i]{name} = $hdr->{"TTYPE$i"} || "COL";
+    my $name = $hdr->{"TTYPE$i"} || "COL";
+    $name =~ s#\s+$## if !$PDL::Astro_FITS_Header;
+    $tmp->[$i]{name} = $name;
 
     ### Allocate some temp space for dealing with this column
     my $tmpcol = $tmp->[$i] = {};
 
     ### Check for duplicate name and change accordingly...
+    my $orig_name = $name;
     while( defined(  $tbl->{ $name } ) || ($name eq "COL") ) {
       $iter++;
-      $name = ($hdr->{"TTYPE$i"} )."_$iter";
+      $name = qq{${orig_name}_$iter};
     }
 
     # (Check avoids scrozzling comment fields unnecessarily)
