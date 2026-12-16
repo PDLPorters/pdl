@@ -152,6 +152,7 @@ subtest 'multi-ndarray writeflex/readflex and mapflex' => sub {
   my $d = double(10.5, 20.5);
 
   my $mfile = catfile($tmpdir, 'multi.dat');
+  my $mfile_gz = catfile($tmpdir, 'multi.dat.gz');
   my $mfile_hdr = catfile($tmpdir, 'multi.dat.hdr');
   my $hdr = writeflex($mfile, $a, $b, $c, $d);
   ok defined $hdr, 'writeflex returned header';
@@ -167,6 +168,19 @@ subtest 'multi-ndarray writeflex/readflex and mapflex' => sub {
   my ($ra2, undef, undef, $rd2) = readflex($mfile, $hdr);
   is_pdl $ra2, $a, { atol => 0, test_name => 'readflex with explicit hdr byte' };
   is_pdl $rd2, $d, { atol => 0, test_name => 'readflex with explicit hdr double' };
+
+  open my $fh, '<', $mfile or die "open $mfile: $!";
+  ($ra2, undef, undef, $rd2) = readflex($fh, $hdr);
+  is_pdl $ra2, $a, { atol => 0, test_name => 'readflex FH with explicit hdr byte' };
+  is_pdl $rd2, $d, { atol => 0, test_name => 'readflex FH with explicit hdr double' };
+  close $fh;
+
+  use IO::Compress::Gzip qw(gzip);
+  gzip $mfile => $mfile_gz;
+  unlink($mfile) or die "unlink $mfile: $!";
+  ($ra2, undef, undef, $rd2) = readflex($mfile, $hdr);
+  is_pdl $ra2, $a, { atol => 0, test_name => 'readflex gzip with explicit hdr byte' };
+  is_pdl $rd2, $d, { atol => 0, test_name => 'readflex gzip with explicit hdr double' };
 
   my $x = sequence(double, 4, 3);
   my $mapfile = catfile($tmpdir, 'mapped.dat');
