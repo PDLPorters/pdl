@@ -11,6 +11,7 @@
 - add PDL::Core::Dev::PDL_INCLUDE_DIR (#563) - thanks @cjac
 - add Primitive::softmax (#572) - thanks @cjac
 - IO::FITS::rfits now trims table fieldnames without AFH (#496)
+- IO::FITS read/write gzipped files with supplied Perl modules (#496)
 
 2.106 2026-08-19
 - mkgen can now extract .pod.PL, PDL::Index is now created from such

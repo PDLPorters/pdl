@@ -409,6 +409,12 @@ subtest 'wfits/rfits binary/ASCII tables and RICE_1 compression' => sub {
     is ref($ra), 'HASH', 'rfits ASCII table returns hashref';
     is_pdl $ra->{X}, double(1.0, 2.0, 3.0), 'ASCII table double col';
 
+    my $gzfile = cfile($dir, 'asctable.fits.gz');
+    wfits(\%atbl, $gzfile);
+    $ra = rfits($gzfile);
+    is ref($ra), 'HASH', 'rfits gzipped ASCII table returns hashref';
+    is_pdl $ra->{X}, double(1.0, 2.0, 3.0), 'gzipped ASCII table double col';
+
     my $img = sequence(long, 16, 16);
     my $zfile = cfile($dir, 'compressed.fits');
     wfits($img, $zfile, { compress => 'RICE_1' });

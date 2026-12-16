@@ -85,7 +85,7 @@ Simple ndarray FITS reader.
 
 Suffix magic:
 
-  $pdl = rfits('file.fits.gz'); # Read a file with gunzip(1)
+  $pdl = rfits('file.fits.gz'); # Read a gzip-compressed file
   $pdl = rfits('file.fits.Z');  # Read a file with uncompress(1)
 
   $pdl = rfits('file.fits[2]');    # Read 2nd extension
@@ -319,11 +319,14 @@ sub PDL::rfits {
   $extnum = ( ($file =~ s/\[(\d+)\]$//) ? $1 : 0 );
 
   $file =~ s/^(~)/glob($1)/e; #tilde expansion.
-
-  $file = "gunzip -c $file |" if $file =~ /\.gz$/;    # Handle compression
-  $file = "uncompress -c $file |" if $file =~ /\.Z$/;
-
-  open my $fh, $file or barf "FITS file $file not found: $!";
+  my $fh;
+  if ($file =~ /\.gz$/) { # Handle compression
+    require IO::Uncompress::Gunzip;
+    $fh = IO::Uncompress::Gunzip->new($file);
+  } else {
+    $file = "uncompress -c $file |" if $file =~ /\.Z$/;
+    open $fh, $file or barf "FITS file $file not found: $!";
+  }
   binmode $fh;
 
   my @extensions;  # This accumulates the list in list context...
@@ -1391,7 +1394,7 @@ Simple PDL FITS writer
 
 Suffix magic:
 
-  # Automatically compress through pipe to gzip
+  # Automatically compress with gzip
   wfits $pdl, 'filename.fits.gz';
   # Automatically compress through pipe to compress
   wfits $pdl, 'filename.fits.Z';
@@ -1688,21 +1691,20 @@ sub PDL::wfits {
 
   local $SIG{PIPE};
 
+  my $fh;
   if ($file =~ /\.gz$/) {            # Handle suffix-style compression
-    $SIG{PIPE}= 'IGNORE'; # Prevent crashing if gzip dies
-    $file = "|gzip -9 > $file";
-  }
-  elsif ($file =~ /\.Z$/) {
+    require IO::Compress::Gzip;
+    $fh = IO::Compress::Gzip->new($file, Level => IO::Compress::Gzip::Z_BEST_COMPRESSION());
+  } elsif ($file =~ /\.Z$/) {
     $SIG{PIPE}= 'IGNORE'; # Prevent crashing if compress dies
-    $file = "|compress > $file";
-  }
-  else{
-    $file = ">$file";
+    open $fh, "|compress > $file"
+        or barf "Unable to create compressed FITS file $file: $!\n";
+  } else {
+    open $fh, ">", $file
+        or barf "Unable to create FITS file $file: $!\n";
   }
 
   ## Open file & prepare to write binary info
-  open my $fh, $file
-      or barf "Unable to create FITS file $file: $!\n";
   binmode $fh;
 
   if($issue_nullhdu) {
