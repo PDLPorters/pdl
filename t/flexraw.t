@@ -143,7 +143,6 @@ unlink $name, $name . '.hdr';
 
 # Tests to write still:
 # Test using file handles instead of file names
-# test read_flexhdr
 # test gzip stuff
 
 subtest 'multi-ndarray writeflex/readflex and mapflex' => sub {
@@ -153,10 +152,11 @@ subtest 'multi-ndarray writeflex/readflex and mapflex' => sub {
   my $d = double(10.5, 20.5);
 
   my $mfile = catfile($tmpdir, 'multi.dat');
+  my $mfile_hdr = catfile($tmpdir, 'multi.dat.hdr');
   my $hdr = writeflex($mfile, $a, $b, $c, $d);
   ok defined $hdr, 'writeflex returned header';
   writeflexhdr($mfile, $hdr);
-  ok -f "$mfile.hdr", 'writeflexhdr created .hdr file';
+  ok -f $mfile_hdr, 'writeflexhdr created .hdr file';
 
   my ($ra, $rb, $rc, $rd) = readflex($mfile);
   is_pdl $ra, $a, { atol => 0, test_name => 'readflex byte' };

@@ -393,8 +393,9 @@ sub mapchunk {
 
 =for ref
 
-Append a single data item to an existing binary file written by
-L</writeflex>.  Must be to the last data item in that file. Error if
+Append a single data item to an existing binary file written by L</writeflex>.
+
+Must be to the last data item in that file. Error if
 dims not compatible with existing data.
 
 =for usage
@@ -403,9 +404,7 @@ dims not compatible with existing data.
     $hdr = glueflex(FILEHANDLE, $pdl[, $hdr]);
     # now you must call writeflexhdr()
     writeflexhdr($file, $hdr);
-
-or
-
+    # or:
     $PDL::IO::FlexRaw::writeflexhdr = 1; # set so we don't have to call writeflexhdr
     $hdr = glueflex($file, $pdl[, $hdr])  # remember, $file must be filename
     glueflex($file, $pdl[, $hdr])         # remember, $file must be filename
@@ -457,9 +456,9 @@ sub glueflex {
 
 Read a binary file with flexible format specification
 
-=for usage
+Usage:
 
-    Usage:
+=for usage
 
     ($x,$y,...) = readflex("filename" [, $hdr])
     ($x,$y,...) = readflex(FILEHANDLE [, $hdr])
@@ -616,15 +615,15 @@ sub readflex {
 
 Memory map a binary file with flexible format specification
 
-=for usage
+Usage:
 
-    Usage:
+=for usage
 
     ($x,$y,...) = mapflex("filename" [, $hdr] [, $opts])
 
-=for options
+All of these options default to false unless set true:
 
-    All of these options default to false unless set true:
+=for options
 
     ReadOnly - Data should be readonly
     Creat    - Create file if it doesn't exist
@@ -748,28 +747,26 @@ sub _data_size_in_bytes {
 
 Write a binary file with flexible format specification
 
-=for usage
+Usage:
 
-    Usage:
+=for usage
 
     $hdr = writeflex($file, $pdl1, $pdl2,...) # or
     $hdr = writeflex(FILEHANDLE, $pdl1, $pdl2,...)
     # now you must call writeflexhdr()
     writeflexhdr($file, $hdr)
-
-or
-
+    # or:
     $PDL::IO::FlexRaw::writeflexhdr = 1;  # set so we don't have to call writeflexhdr
-
     $hdr = writeflex($file, $pdl1, $pdl2,...)  # remember, $file must be filename
     writeflex($file, $pdl1, $pdl2,...)         # remember, $file must be filename
 
 =cut
 
+my $writeflex_usage = 'Usage $hdr = writeflex("filename"|FILEHANDLE,$pdl,...)';
 sub writeflex {
-  my $usage = 'Usage $hdr = writeflex("filename"|FILEHANDLE,$pdl,...)';
-  barf $usage if !@_;
+  barf $writeflex_usage if !@_;
   my $name = shift;
+  barf $writeflex_usage if grep !ref, @_;
   my $isname = 0;
   my $hdr;
   my $fh;
@@ -777,14 +774,13 @@ sub writeflex {
   if (defined fileno($name)) {
     $fh = $name;
   } else {
-    barf $usage if ref $name;
+    barf $writeflex_usage if ref $name;
     $isname = 1;
     my $modename = ($name =~ /^[+]?[><|]/) ? $name : ">$name";
     open $fh, $modename or barf "Couldn't open '$name' for writing: $!";
   }
   binmode $fh;
   foreach my $pdl (@_) {
-    barf $usage if !ref $pdl;
     push @$hdr, {
       Type => $flexnames{$pdl->get_datatype},
       Dims => [ $pdl->dims ],
@@ -811,18 +807,18 @@ sub writeflex {
 
 Write the header file corresponding to a previous writeflex call
 
-=for usage
+Usage:
 
-    Usage:
+=for usage
 
     writeflexhdr($file, $hdr)
 
-    $file or "filename" is the filename used in a previous writeflex
-    If $file is actually a "filename" then writeflexhdr() will be
-    called automatically if $PDL::IO::FlexRaw::writeflexhdr is true.
-    If writeflex() was to a FILEHANDLE, you will need to call
-    writeflexhdr() yourself since the filename cannot be determined
-    (at least easily).
+$file or "filename" is the filename used in a previous writeflex
+If $file is actually a "filename" then writeflexhdr() will be
+called automatically if $PDL::IO::FlexRaw::writeflexhdr is true.
+If writeflex() was to a FILEHANDLE, you will need to call
+writeflexhdr() yourself since the filename cannot be determined
+(at least easily).
 
 =cut
 
@@ -857,11 +853,11 @@ On C<readflex>, a pdl with the "badvalue" token in the header will
 automatically have its L<badflag|PDL::Bad/#badflag> set and its
 L<badvalue|PDL::Bad/#badvalue> as well if it is not the standard default for that type.
 
-=for example
-
 The new badvalue support required some additions to the header
 structure.  However, the interface is still being finalized.  For
 reference the current C<$hdr> looks like this:
+
+=for example
 
     $hdr = {
              Type => 'byte',    # data type
@@ -870,7 +866,6 @@ reference the current C<$hdr> looks like this:
              BadFlag => 1,      # is set/set badflag
              BadValue => undef, # undef==default
            };
-
     $badpdl = readflex('badpdl', [$hdr]);
 
 If you use bad values and try the new L<PDL::IO::FlexRaw> bad value
