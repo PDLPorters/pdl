@@ -179,7 +179,8 @@
 # define M_PI	3.14159265358979323846264338327950288
 #endif
 
-#define FFT_STR(x) #x
+#define FFT_STR(x) FFT_STR_HELPER(x)
+#define FFT_STR_HELPER(x) #x
 #define FFT_CONCAT(x, y) FFT_CONCAT_(x, y)
 #define FFT_CONCAT_(x, y) x ## y /* second call forces arg expansion */
 
@@ -260,6 +261,11 @@ factorize (int nPass, int * kt, int *factor)
    return nFactor;
 }
 
+# define FFTN		FFT_CONCAT(fftn, FFT_SUFFIX) /* maybe trailing [fl] */
+# define FFTNS		FFT_STR(FTN)	/* name for error message */
+# define FFTRADIX	FFT_CONCAT(fftradix, FFT_SUFFIX) /* maybe trailing [fl] */
+# define FFTRADIXS	FFT_STR(FFTRADIX)	/* name for error message */
+
 /*{{{ defines for re-including long double precision */
 #ifdef FFT_LDOUBLE
 # undef REAL
@@ -290,15 +296,6 @@ factorize (int nPass, int * kt, int *factor)
 #endif
 /*}}}*/
 #else	/* _FFTN_C */
-
-# undef FFTN
-# undef FFTNS
-# undef FFTRADIX
-# undef FFTRADIXS
-# define FFTN		FFT_CONCAT(fftn, FFT_SUFFIX) /* maybe trailing [fl] */
-# define FFTNS		FFT_STR(FFTN)	/* name for error message */
-# define FFTRADIX	FFT_CONCAT(fftradix, FFT_SUFFIX) /* maybe trailing [fl] */
-# define FFTRADIXS	FFT_STR(FFTRADIX)	/* name for error message */
 
 /*----------------------------------------------------------------------*/
 /*
