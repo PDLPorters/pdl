@@ -263,10 +263,10 @@ static char *calc_factor_perms(
 
 /* return the number of factors */
 int
-factorise (int nPass, int * kt, int *factor, int bufsiz)
+factorise (int nPass, int * nsquarefactors, int *factor, int bufsiz)
 {
   int nFactor = 0;
-  *kt = 0;
+  *nsquarefactors = 0;
   /* determine the factors of n */
   while ((nPass % 16) == 0) {	/* factors of 4 */
     if (factor && nFactor >= bufsiz) return nFactor+1;
@@ -284,18 +284,18 @@ factorise (int nPass, int * kt, int *factor, int bufsiz)
     jj = j * j;
   } while (jj <= nPass);
   if (nPass <= 4) {
-    *kt = nFactor;
+    *nsquarefactors = nFactor;
     if (factor && nFactor >= bufsiz) return nFactor+1;
     if (factor) factor [nFactor] = nPass;
     if (nPass != 1)
       nFactor++;
   } else {
-    if (nPass - (nPass / 4 << 2) == 0) {
+    if (!(nPass & 0x3)) { /* exactly divisible by 4 */
       if (factor && nFactor >= bufsiz) return nFactor+1;
       if (!factor) nFactor++; else factor [nFactor++] = 2;
       nPass /= 4;
     }
-    *kt = nFactor;
+    *nsquarefactors = nFactor;
     j = 2;
     do {
       if ((nPass % j) == 0) {
@@ -303,11 +303,11 @@ factorise (int nPass, int * kt, int *factor, int bufsiz)
         if (!factor) nFactor++; else factor [nFactor++] = j;
         nPass /= j;
       }
-      j = ((j + 1) / 2 << 1) + 1;
+      j = (j + 1) | 1; /* ensure odd */
     } while (j <= nPass);
   }
-  if (*kt) {
-    j = *kt;
+  if (*nsquarefactors) {
+    j = *nsquarefactors;
     do {
       if (factor && nFactor >= bufsiz) return nFactor+1;
       if (!factor) nFactor++, j--; else factor [nFactor++] = factor [--j];
@@ -428,8 +428,8 @@ FFTRADIX (REAL Re [],
   pi2 *= 2.0;			/* use 2 PI from here on */
 
   /* determine the factors of n */
-  int kt;
-  nFactor = factorise (nPass, &kt, factor, NFACTOR);
+  int nsquarefactors;
+  nFactor = factorise (nPass, &nsquarefactors, factor, NFACTOR);
   /* test that nFactors is in range */
   if (nFactor > NFACTOR) {
     FFTRADIX_RETURN("exceeded number of factors");
@@ -751,10 +751,10 @@ FFTRADIX (REAL Re [],
 /* permutation for square factors of n */
 Permute_Results:
   Perm [0] = ns;
-  if (kt) {
+  if (nsquarefactors) {
     int k3;
     {
-      int k = kt + kt;
+      int k = nsquarefactors << 1;
       if (k >= nFactor)
         k--;
       Perm [k+1] = jc;
@@ -832,26 +832,26 @@ Permute_Single:
   Re++; /* undo Fortran-based 1-indexing */
   Im++;
 
-  if ((kt << 1) + 1 >= nFactor)
+  if ((nsquarefactors << 1) + 1 >= nFactor)
     FFTRADIX_RETURN(NULL);
-  int ispan = Perm [kt];
+  int ispan = Perm [nsquarefactors];
 
   /* permutation for square-free factors of n */
-  int j = nFactor - kt;
+  int j = nFactor - nsquarefactors;
   factor [j] = 1;
   do {
     factor [j - 1] *= factor [j];
     j--;
-  } while (j != kt);
-  nn = factor [kt] - 1;
-  kt++;
+  } while (j != nsquarefactors);
+  nn = factor [nsquarefactors] - 1;
+  nsquarefactors++;
   if (nn > maxPerm)
     FFTRADIX_RETURN("exceeded number of permutations");
 
   int jj = 0;
   for (j = 0; j < nn; j++) {
-    int k = kt + 1;
-    int k2 = factor [kt - 1];
+    int k = nsquarefactors + 1;
+    int k2 = factor [nsquarefactors - 1];
     int kk = factor [k - 1];
     jj += kk;
     while (jj >= k2) {
