@@ -51,8 +51,8 @@
  *	fftradix / fftradixf
  *
  * ----------------------------------------------------------------------*
- * int fftradix (REAL Re[], REAL Im[], size_t nTotal, size_t nPass,
- *		 size_t nSpan, int iSign, size_t maxFactors,
+ * int fftradix (REAL Re[], REAL Im[], size_t total_elements, size_t dim_length,
+ *		 size_t next_dim_stride, int iSign, size_t maxFactors,
  *		 size_t maxPerm);
  *
  * Re and Im hold the real and imaginary components of the data, and
@@ -65,11 +65,11 @@
  * must be called once for each dimension, but the calls may be in
  * any order.
  *
- * NTOTAL = the total number of complex data values
- * NPASS  = the dimension of the current variable
- * NSPAN/NPASS = the spacing of consecutive data values while indexing
+ * total_elements = the total number of complex data values
+ * dim_length  = the dimension of the current variable
+ * next_dim_stride/dim_length = the spacing of consecutive data values while indexing
  *	the current variable
- * ISIGN - see above documentation
+ * iSign - see above documentation
  *
  * example:
  * tri-variate transform with Re[n1][n2][n3], Im[n1][n2][n3]
@@ -79,29 +79,29 @@
  *	fftradix (Re, Im, n1*n2*n3, n3, n1*n2*n3, 1, maxf, maxp);
  *
  * single-variate transform,
- *    NTOTAL = N = NSPAN = (number of complex data values),
+ *    total_elements = N = next_dim_stride = (number of complex data values),
  *
  *	fftradix (Re, Im, n, n, n, 1, maxf, maxp);
  *
  * The data can also be stored in a single array with alternating
- * real and imaginary parts, the magnitude of ISIGN is changed to 2
+ * real and imaginary parts, the magnitude of iSign is changed to 2
  * to give correct indexing increment, and data [0] and data [1] used
  * to pass the initial addresses for the sequences of real and
  * imaginary values,
  *
  * example:
- *	REAL data [2*NTOTAL];
- *	fftradix (&data[0], &data[1], NTOTAL, nPass, nSpan, 2, maxf, maxp);
+ *	REAL data [2*total_elements];
+ *	fftradix (&data[0], &data[1], total_elements, dim_length, next_dim_stride, 2, maxf, maxp);
  *
  * for temporary allocation:
  *
- * MAXFACTORS	>= the maximum prime factor of NPASS
- * MAXPERM	>= the number of prime factors of NPASS.  In addition,
- *	if the square-free portion K of NPASS has two or more prime
+ * MAXFACTORS	>= the maximum prime factor of dim_length
+ * MAXPERM	>= the number of prime factors of dim_length.  In addition,
+ *	if the square-free portion K of dim_length has two or more prime
  *	factors, then MAXPERM >= (K-1)
  *
- * storage in FACTOR for a maximum of 15 prime factors of NPASS. if
- * NPASS has more than one square-free factor, the product of the
+ * storage in FACTOR for a maximum of 15 prime factors of dim_length. if
+ * dim_length has more than one square-free factor, the product of the
  * square-free factors must be <= 210 array storage for maximum prime
  * factor of 23 the following two constants should agree with the
  * array dimensions.
@@ -200,23 +200,23 @@
 #define Re_Data(i)	Re[i]
 #define Im_Data(i)	Im[i]
 
-static char *calc_dim(size_t *ndim, const size_t dims [], size_t *nTotal)
+static char *calc_dim(size_t *ndim, const size_t dims [], size_t *total_elements)
 {
   /*
    * tally the number of elements in the data array
    * and determine the number of dimensions
    */
-  *nTotal = 1;
+  *total_elements = 1;
   if (*ndim) {
     if (dims != NULL) {
       int i;
       /* number of dimensions was specified */
       for (i = 0; i < *ndim; i++) {
         if (dims [i] <= 0) goto Dimension_Error;
-        *nTotal *= dims [i];
+        *total_elements *= dims [i];
       }
     } else
-      *nTotal *= *ndim;
+      *total_elements *= *ndim;
   } else {
     int i;
     /* determine # of dimensions from zero-terminated list */
@@ -224,7 +224,7 @@ static char *calc_dim(size_t *ndim, const size_t dims [], size_t *nTotal)
     for (*ndim = i = 0; dims [i]; i++) {
       if (dims [i] <= 0)
         goto Dimension_Error;
-      *nTotal *= dims [i];
+      *total_elements *= dims [i];
       *ndim += 1;
     }
   }
@@ -234,7 +234,7 @@ static char *calc_dim(size_t *ndim, const size_t dims [], size_t *nTotal)
 }
 
 static char *calc_factor_perms(
-  size_t ndim, const size_t dims [], size_t nTotal,
+  size_t ndim, const size_t dims [], size_t total_elements,
   int *maxFactors, int *maxPerm
 )
 {
@@ -251,7 +251,7 @@ static char *calc_factor_perms(
       if (dims [i] > *maxPerm) *maxPerm = dims [i];
     }
   } else {
-    *maxFactors = *maxPerm = nTotal;
+    *maxFactors = *maxPerm = total_elements;
   }
 #else
   /* use the constants used in the original Fortran code */
@@ -263,48 +263,48 @@ static char *calc_factor_perms(
 
 /* return the number of factors */
 int
-factorise (int nPass, int * nsquarefactors, int *factor, int bufsiz)
+factorise (int dim_length, int * nsquarefactors, int *factor, int bufsiz)
 {
   int nFactor = 0;
   *nsquarefactors = 0;
   /* determine the factors of n */
-  while ((nPass % 16) == 0) {	/* factors of 4 */
+  while ((dim_length % 16) == 0) {	/* factors of 4 */
     if (factor && nFactor >= bufsiz) return nFactor+1;
     if (!factor) nFactor++; else factor [nFactor++] = 4;
-    nPass /= 16;
+    dim_length /= 16;
   }
   int j = 3, jj = 9;		/* factors of 3, 5, 7, ... */
   do {
-    while ((nPass % jj) == 0) {
+    while ((dim_length % jj) == 0) {
       if (factor && nFactor >= bufsiz) return nFactor+1;
       if (!factor) nFactor++; else factor [nFactor++] = j;
-      nPass /= jj;
+      dim_length /= jj;
     }
     j += 2;
     jj = j * j;
-  } while (jj <= nPass);
-  if (nPass <= 4) {
+  } while (jj <= dim_length);
+  if (dim_length <= 4) {
     *nsquarefactors = nFactor;
     if (factor && nFactor >= bufsiz) return nFactor+1;
-    if (factor) factor [nFactor] = nPass;
-    if (nPass != 1)
+    if (factor) factor [nFactor] = dim_length;
+    if (dim_length != 1)
       nFactor++;
   } else {
-    if (!(nPass & 0x3)) { /* exactly divisible by 4 */
+    if (!(dim_length & 0x3)) { /* exactly divisible by 4 */
       if (factor && nFactor >= bufsiz) return nFactor+1;
       if (!factor) nFactor++; else factor [nFactor++] = 2;
-      nPass /= 4;
+      dim_length /= 4;
     }
     *nsquarefactors = nFactor;
     j = 2;
     do {
-      if ((nPass % j) == 0) {
+      if ((dim_length % j) == 0) {
         if (factor && nFactor >= bufsiz) return nFactor+1;
         if (!factor) nFactor++; else factor [nFactor++] = j;
-        nPass /= j;
+        dim_length /= j;
       }
       j = (j + 1) | 1; /* ensure odd */
-    } while (j <= nPass);
+    } while (j <= dim_length);
   }
   if (*nsquarefactors) {
     j = *nsquarefactors;
@@ -360,9 +360,9 @@ factorise (int nPass, int * nsquarefactors, int *factor, int bufsiz)
 static char *
 FFTRADIX (REAL Re [],
 	  REAL Im [],
-	  size_t nTotal,
-	  size_t nPass,
-	  size_t nSpan,
+	  size_t total_elements,
+	  size_t dim_length,
+	  size_t next_dim_stride,
 	  int iSign,
 	  int maxFactors,
 	  int maxPerm)
@@ -377,7 +377,7 @@ FFTRADIX (REAL Re [],
     return v; \
   } while (0)
 #endif
-  if (nPass < 2)
+  if (dim_length < 2)
     return NULL;
 
   int nFactor, factor[NFACTOR];
@@ -418,18 +418,18 @@ FFTRADIX (REAL Re [],
   }
 
   /* adjust for strange increments */
-  int nt = inc * nTotal;
-  int ns = inc * nSpan;
+  int end_offset = inc * total_elements;
+  int ns = inc * next_dim_stride;
   int kspan = ns;
 
-  int nn = nt - inc;
-  int jc = ns / nPass;
+  int nn = end_offset - inc;
+  int jc = ns / dim_length;
   REALFIX radf = pi2 * (double) jc;
   pi2 *= 2.0;			/* use 2 PI from here on */
 
   /* determine the factors of n */
   int nsquarefactors;
-  nFactor = factorise (nPass, &nsquarefactors, factor, NFACTOR);
+  nFactor = factorise (dim_length, &nsquarefactors, factor, NFACTOR);
   /* test that nFactors is in range */
   if (nFactor > NFACTOR) {
     FFTRADIX_RETURN("exceeded number of factors");
@@ -480,8 +480,8 @@ FFTRADIX (REAL Re [],
                 Re_Data (k2) = c1 * atmp - s1 * btmp;
                 Im_Data (k2) = s1 * atmp + c1 * btmp;
                 kk = k2 + kspan;
-              } while (kk < nt);
-              k2 = kk - nt;
+              } while (kk < end_offset);
+              k2 = kk - end_offset;
               c1 = -c1;
               kk = k1 - k2;
             } while (kk > k2);
@@ -541,7 +541,7 @@ FFTRADIX (REAL Re [],
                 Im_Data (k3) = creal(km) * s3 + cimag(km) * c3;
               }
               kk = k3 + kspan;
-            } while (kk <= nt);
+            } while (kk <= end_offset);
 
             c2 = c1 - (cd * c1 + sd * s1);
             s1 = sd * c1 - cd * s1 + s1;
@@ -553,7 +553,7 @@ FFTRADIX (REAL Re [],
             s2 = 2.0 * c1 * s1;
             c3 = c2 * c1 - s2 * s1;
             s3 = c2 * s1 + s2 * c1;
-            kk = kk - nt + jc;
+            kk = kk - end_offset + jc;
           } while (kk <= kspan);
           kk = kk - kspan + inc;
         } while (kk <= jc);
@@ -726,11 +726,11 @@ FFTRADIX (REAL Re [],
                 Re_Data (kk) = c2 * ak - s2 * Im_Data (kk);
                 Im_Data (kk) = s2 * ak + c2 * Im_Data (kk);
                 kk += ispan;
-              } while (kk <= nt);
+              } while (kk <= end_offset);
               REALFIX tmp = s1 * s2;
               s2 = s1 * c2 + c1 * s2;
               c2 = c1 * c2 - tmp;
-              kk = kk - nt + kspan;
+              kk = kk - end_offset + kspan;
             } while (kk <= ispan);
             c2 = c1 - (cd * c1 + sd * s1);
             s1 += sd * c1 - cd * s1;
@@ -770,7 +770,7 @@ Permute_Results:
     kspan = Perm [1];
     int kk = jc + 1;
     int k2 = kspan + 1;
-    if (nPass != nTotal) {
+    if (dim_length != total_elements) {
       /* permutation for multivariate transform */
       Permute_Multi:
       do {
@@ -784,9 +784,9 @@ Permute_Results:
           } while (kk < k);
           kk += (ns - jc);
           k2 += (ns - jc);
-        } while (kk < nt);
-        k2 -= nt - kspan;
-        kk -= nt - jc;
+        } while (kk < end_offset);
+        k2 -= end_offset - kspan;
+        kk -= end_offset - jc;
       } while (k2 < ns);
       do {
         int j = 0;
@@ -886,10 +886,10 @@ Permute_Single:
   maxFactors *= inc;
 
   /* reorder a and b, following the permutation cycles */
-  while (nt >= ispan) {
-    nt -= ispan;
+  while (end_offset >= ispan) {
+    end_offset -= ispan;
     j = k3;
-    int ii = nt - inc;
+    int ii = end_offset - inc;
     do {
       while (Perm [--j] < 0);
       jj = jc;
@@ -943,29 +943,29 @@ FFTN (size_t ndim,
       int iSign,
       REAL scaling)
 {
-  size_t nTotal;
-  char *ret = calc_dim(&ndim, dims, &nTotal);
+  size_t total_elements;
+  char *ret = calc_dim(&ndim, dims, &total_elements);
   if (ret)
     return ret;
 
   int maxFactors, maxPerm;
-  ret = calc_factor_perms(ndim, dims, nTotal, &maxFactors, &maxPerm);
+  ret = calc_factor_perms(ndim, dims, total_elements, &maxFactors, &maxPerm);
   if (ret)
     return ret;
   /* loop over the dimensions: */
   if (dims != NULL) {
-    size_t nSpan = 1;
+    size_t next_dim_stride = 1;
     int i;
     for (i = 0; i < ndim; i++) {
-      nSpan *= dims [i];
-      char *ret = FFTRADIX (Re, Im, nTotal, dims [i], nSpan, iSign,
+      next_dim_stride *= dims [i];
+      char *ret = FFTRADIX (Re, Im, total_elements, dims [i], next_dim_stride, iSign,
                       maxFactors, maxPerm);
       /* exit, clean-up already done */
       if (ret)
         return ret;
     }
   } else {
-    char *ret = FFTRADIX (Re, Im, nTotal, nTotal, nTotal, iSign,
+    char *ret = FFTRADIX (Re, Im, total_elements, total_elements, total_elements, iSign,
                     maxFactors, maxPerm);
     /* exit, clean-up already done */
     if (ret)
@@ -977,9 +977,9 @@ FFTN (size_t ndim,
     int i;
     if (iSign < 0) iSign = -iSign;
     if (scaling < 0.0)
-      scaling = (scaling < -1.0) ? sqrt (nTotal) : nTotal;
+      scaling = (scaling < -1.0) ? sqrt (total_elements) : total_elements;
     scaling = 1.0 / scaling;	/* multiply is often faster */
-    for (i = 0; i < nTotal; i += iSign) {
+    for (i = 0; i < total_elements; i += iSign) {
       Re_Data (i) *= scaling;
       Im_Data (i) *= scaling;
     }
