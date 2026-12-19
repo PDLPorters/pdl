@@ -794,7 +794,6 @@ Permute_Results:
           k2 -= Perm [j++];
           k2 += Perm [j+1];
         } while (k2 > Perm [j]);
-        j = 0;
         do {
           if (kk < k2)
             goto Permute_Multi;
