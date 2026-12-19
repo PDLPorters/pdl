@@ -73,6 +73,7 @@ is $@, '', 'rle no exception for Perl scalar';
 $x = pdl([1,1,1,3,3,4,4,1,1,2]);
 for my $in (
   pdl(6),
+  empty(),
   $x,
   $x->cat(map $x->rotate($_), 1..4)
 ) {

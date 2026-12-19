@@ -1065,6 +1065,7 @@ sub PDL::rle {
 }
 EOC
         Code =>pp_line_numbers(__LINE__, <<'EOF'),
+          if (!$PDL(c)->data) return PDL_err; /* no elements = NULL data */
           PDL_Indx j=0;
           $GENERIC(c) cv, clv = $c(n=>0);
           $b(m=>0) = clv;
