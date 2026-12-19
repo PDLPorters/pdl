@@ -400,10 +400,6 @@ FFTRADIX (REAL Re [],
 #endif
   REALFIX pi2 = M_PI;		/* use PI first, 2 PI later */
 
-  /* Parameter adjustments, was fortran so fix zero-offset */
-  Re--;
-  Im--;
-
   /*
    * Function Body
    */
@@ -443,13 +439,13 @@ FFTRADIX (REAL Re [],
     REALFIX cd = sin (sd);
     cd = 2.0 * cd * cd;
     sd = sin (sd + sd);
-    int kk = 1;
+    int kk = 0;
 
     switch (factor [i_factor]) {
       case 2:
         /* transform for factor of 2 (including rotation factor) */
         stage_stride /= 2;
-        int k1 = stage_stride + 2;
+        int k1 = stage_stride;
         do {
           do {
             int k2 = kk + stage_stride;
@@ -460,10 +456,10 @@ FFTRADIX (REAL Re [],
             Re_Data (kk) += atmp;
             Im_Data (kk) += btmp;
             kk = k2 + stage_stride;
-          } while (kk <= max_index);
+          } while (kk < max_index);
           kk -= max_index;
-        } while (kk <= dim_stride);
-        if (kk > stage_stride)
+        } while (kk < dim_stride);
+        if (kk > stage_stride-1)
           goto Permute_Results;	/* exit infinite loop */
         do {
           int k2;
@@ -480,7 +476,7 @@ FFTRADIX (REAL Re [],
                 Re_Data (k2) = c1 * atmp - s1 * btmp;
                 Im_Data (k2) = s1 * atmp + c1 * btmp;
                 kk = k2 + stage_stride;
-              } while (kk < end_offset);
+              } while (kk < end_offset-1);
               k2 = kk - end_offset;
               c1 = -c1;
               kk = k1 - k2;
@@ -492,9 +488,9 @@ FFTRADIX (REAL Re [],
             c1 *= tmp;
             kk += dim_stride;
           } while (kk < k2);
-          k1 += (inc + inc);
+          k1 += inc << 1;
           kk = (k1 - stage_stride) / 2 + dim_stride;
-        } while (kk <= dim_stride << 1);
+        } while (kk < dim_stride << 1);
         break;
 
       case 4: {		/* transform for factor of 4 */
@@ -541,7 +537,7 @@ FFTRADIX (REAL Re [],
                 Im_Data (k3) = creal(km) * s3 + cimag(km) * c3;
               }
               kk = k3 + stage_stride;
-            } while (kk <= end_offset);
+            } while (kk < end_offset);
 
             c2 = c1 - (cd * c1 + sd * s1);
             s1 = sd * c1 - cd * s1 + s1;
@@ -554,9 +550,9 @@ FFTRADIX (REAL Re [],
             c3 = c2 * c1 - s2 * s1;
             s3 = c2 * s1 + s2 * c1;
             kk -= end_offset - dim_stride;
-          } while (kk <= stage_stride);
+          } while (kk < stage_stride);
           kk -= stage_stride - inc;
-        } while (kk <= dim_stride);
+        } while (kk < dim_stride);
         if (stage_stride == dim_stride)
           goto Permute_Results;	/* exit infinite loop */
         break;
@@ -591,9 +587,9 @@ FFTRADIX (REAL Re [],
                 Im_Data (k1) = cimag(t_k1);
                 Im_Data (k2) = cimag(t_k2);
                 kk = k2 + stage_stride;
-              } while (kk < max_index);
+              } while (kk < max_index-1);
               kk -= max_index;
-            } while (kk <= stage_stride);
+            } while (kk < stage_stride);
             break;
 
           case 5: {	/* transform for factor of 5 (optional code) */
@@ -630,9 +626,9 @@ FFTRADIX (REAL Re [],
                   Re_Data (k3) = creal(t_k3);
                   Im_Data (k3) = cimag(t_k3);
                   kk = k4 + stage_stride;
-               } while (kk < max_index);
+               } while (kk < max_index-1);
                kk -= max_index;
-            } while (kk <= stage_stride);
+            } while (kk < stage_stride);
             break;
           }
 
@@ -667,10 +663,8 @@ FFTRADIX (REAL Re [],
               do {
                 k2 -= stage_stride;
                 Tmp [j] = Re_Data (k1) + Re_Data (k2) + I*(Im_Data (k1) + Im_Data (k2));
-                K += Tmp [j];
-                j++;
-                Tmp [j] = Re_Data (k1) + I*(Im_Data (k1)) - (Re_Data (k2) + I*(Im_Data (k2)));
-                j++;
+                K += Tmp [j++];
+                Tmp [j++] = Re_Data (k1) + I*(Im_Data (k1)) - (Re_Data (k2) + I*(Im_Data (k2)));
                 k1 += stage_stride;
               } while (k1 < k2);
               Re_Data (kk) = creal(K);
@@ -704,15 +698,15 @@ FFTRADIX (REAL Re [],
                 j++;
               } while (j < k-1);
               kk += ispan;
-            } while (kk <= max_index);
+            } while (kk < max_index);
             kk -= max_index;
-          } while (kk <= stage_stride);
+          } while (kk < stage_stride);
           break;
         }
         /* multiply by rotation factor (except for factors of 2 and 4) */
         if (i_factor == nFactor-1)
           goto Permute_Results;	/* exit infinite loop */
-        kk = dim_stride + 1;
+        kk = dim_stride;
         do {
           REALFIX c2 = 1.0 - cd;
           REALFIX s1 = sd;
@@ -726,21 +720,21 @@ FFTRADIX (REAL Re [],
                 Re_Data (kk) = c2 * ak - s2 * Im_Data (kk);
                 Im_Data (kk) = s2 * ak + c2 * Im_Data (kk);
                 kk += ispan;
-              } while (kk <= end_offset);
+              } while (kk < end_offset);
               REALFIX tmp = s1 * s2;
               s2 = s1 * c2 + c1 * s2;
               c2 = c1 * c2 - tmp;
               kk -= end_offset - stage_stride;
-            } while (kk <= ispan);
+            } while (kk < ispan);
             c2 = c1 - (cd * c1 + sd * s1);
             s1 += sd * c1 - cd * s1;
             c1 = 2.0 - (c2 * c2 + s1 * s1);
             s1 *= c1;
             c2 *= c1;
             kk -= ispan - dim_stride;
-          } while (kk <= stage_stride);
+          } while (kk < stage_stride);
           kk -= stage_stride - dim_stride - inc;
-        } while (kk <= dim_stride << 1);
+        } while (kk < dim_stride << 1);
         break;
  #endif	/* FFT_RADIX4 */
       }
@@ -750,8 +744,6 @@ FFTRADIX (REAL Re [],
 /* permute the results to normal order -- done in two stages */
 /* permutation for square factors of n */
 Permute_Results:
-  Re++; /* undo Fortran-based 1-indexing */
-  Im++;
   Perm [0] = next_dim_offset;
   if (nsquarefactors) {
     int k3;
