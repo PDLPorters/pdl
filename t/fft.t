@@ -46,12 +46,12 @@ my $pa = rfits("lib/PDL/Demos/m51.fits");
 my $pb = $pa->copy;
 my $pc = $pb->zeroes;
 my $pd=czip($pb, $pc);
-fft($pb,$pc);
-ifft($pb,$pc);
 fft($pd);
 ifft($pd);
-is_pdl $pc, $pb->zeroes, "fft zeroes";
 is_pdl $pd->im, $pb->zeroes, "fft zeroes using complex ndarrays";
+fft($pb,$pc);
+ifft($pb,$pc);
+is_pdl $pc, $pb->zeroes, "fft zeroes";
 is_pdl $pb, $pa, "original image recovered";
 }
 
