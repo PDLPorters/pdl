@@ -813,9 +813,8 @@ Permute_Single:
       do {
         int j = 0;
         do {
-          k2 -= Perm [j];
-          j++;
-          k2 = k2 + Perm [j+1];
+          k2 -= Perm [j++];
+          k2 += Perm [j+1];
         } while (k2 > Perm [j]);
         do {
           if (kk < k2)
