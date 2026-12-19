@@ -750,6 +750,8 @@ FFTRADIX (REAL Re [],
 /* permute the results to normal order -- done in two stages */
 /* permutation for square factors of n */
 Permute_Results:
+  Re++; /* undo Fortran-based 1-indexing */
+  Im++;
   Perm [0] = next_dim_offset;
   if (nsquarefactors) {
     int k3;
@@ -768,8 +770,8 @@ Permute_Results:
       k3 = Perm [k+1];
     }
     stage_stride = Perm [1];
-    int kk = dim_stride + 1;
-    int k2 = stage_stride + 1;
+    int kk = dim_stride;
+    int k2 = stage_stride;
     if (dim_length != total_elements) {
       /* permutation for multivariate transform */
       Permute_Multi:
@@ -793,7 +795,7 @@ Permute_Results:
         do {
           k2 -= Perm [j++];
           k2 += Perm [j+1];
-        } while (k2 > Perm [j]);
+        } while (k2 > Perm [j]-1);
         do {
           if (kk < k2)
             goto Permute_Multi;
@@ -815,7 +817,7 @@ Permute_Single:
         do {
           k2 -= Perm [j++];
           k2 += Perm [j+1];
-        } while (k2 > Perm [j]);
+        } while (k2 > Perm [j]-1);
         do {
           if (kk < k2)
             goto Permute_Single;
@@ -826,9 +828,6 @@ Permute_Single:
     }
     dim_stride = k3;
   }
-
-  Re++; /* undo Fortran-based 1-indexing */
-  Im++;
 
   if ((nsquarefactors << 1) + 1 >= nFactor)
     FFTRADIX_RETURN(NULL);
