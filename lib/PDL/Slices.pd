@@ -1019,7 +1019,7 @@ pp_def('rld',
         PMCode =>pp_line_numbers(__LINE__, <<'EOD'),
 sub PDL::rld {
   my ($x,$y) = map PDL->topdl($_), @_;
-  if ($x->ndims == 0 and $x == 1) {
+  if ($x->isempty or ($x->ndims == 0 and $x == 1)) {
     return $y->copy if @_ < 3;
     $_[2] = $y->copy, return;
   }
@@ -1061,7 +1061,8 @@ sub PDL::rle {
   PDL::_rle_int($c,$x,$y);
   my $max_ind = ($c->ndims<2) ? ($x!=0)->sumover-1 :
                                 ($x!=0)->clump(1..$x->ndims-1)->sumover->max->sclr-1;
-  return ($x->slice("0:$max_ind"),$y->slice("0:$max_ind"));
+  ($x, $y) = map $_->slice("0:$max_ind"), $x, $y if $max_ind >= 0;
+  ($x, $y);
 }
 EOC
         Code =>pp_line_numbers(__LINE__, <<'EOF'),
