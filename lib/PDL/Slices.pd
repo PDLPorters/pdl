@@ -1018,7 +1018,7 @@ pp_def('rld',
         OtherPars=>'IV sumover_max => m',
         PMCode =>pp_line_numbers(__LINE__, <<'EOD'),
 sub PDL::rld {
-  my ($x,$y) = @_;
+  my ($x,$y) = map PDL->topdl($_), @_;
   if ($x->ndims == 0 and $x == 1) {
     return $y->copy if @_ < 3;
     $_[2] = $y->copy, return;
@@ -1053,6 +1053,10 @@ pp_def('rle',
         PMCode =>pp_line_numbers(__LINE__, <<'EOC'),
 sub PDL::rle {
   my $c = PDL->topdl(shift);
+  if ($c->ndims == 0) {
+    return (indx(1), $c->copy) if @_ != 2;
+    @_[0,1] = (indx(1), $c->copy), return;
+  }
   my ($x,$y) = @_==2 ? @_ : (null,null);
   PDL::_rle_int($c,$x,$y);
   my $max_ind = ($c->ndims<2) ? ($x!=0)->sumover-1 :
