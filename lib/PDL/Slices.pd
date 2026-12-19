@@ -1019,6 +1019,10 @@ pp_def('rld',
         PMCode =>pp_line_numbers(__LINE__, <<'EOD'),
 sub PDL::rld {
   my ($x,$y) = @_;
+  if ($x->ndims == 0 and $x == 1) {
+    return $y->copy if @_ < 3;
+    $_[2] = $y->copy, return;
+  }
   my ($c,$sm) = @_ == 3 ? ($_[2], $_[2]->dim(0)) : (PDL->null, $x->sumover->max->sclr);
   PDL::_rld_int($x,$y,$c,$sm);
   $c;
@@ -1048,7 +1052,7 @@ pp_def('rle',
         Pars=>'c(n); indx [o]a(m=CALC($SIZE(n))); [o]b(m);',
         PMCode =>pp_line_numbers(__LINE__, <<'EOC'),
 sub PDL::rle {
-  my $c = shift;
+  my $c = PDL->topdl(shift);
   my ($x,$y) = @_==2 ? @_ : (null,null);
   PDL::_rle_int($c,$x,$y);
   my $max_ind = ($c->ndims<2) ? ($x!=0)->sumover-1 :

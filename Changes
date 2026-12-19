@@ -14,6 +14,7 @@
 - IO::FITS read/write gzipped files with supplied Perl modules (#496)
 - fix FFT::fft exceeding max number of factors memory error (#576) - thanks @goosh-gh for report
 - implement FFT::{factors_count,factorise} (#576)
+- fix Slices::rle to work with Perl scalars and empty ndarrays
 
 2.106 2026-08-19
 - mkgen can now extract .pod.PL, PDL::Index is now created from such

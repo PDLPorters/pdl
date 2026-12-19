@@ -68,6 +68,8 @@ $x = zeroes(3,4);
 $y = $x->dummy(-1,2);
 is(join(',',$y->dims), '3,4,2');
 
+eval { rle(6) };
+is $@, '', 'rle no exception for Perl scalar';
 $x = pdl([1,1,1,3,3,4,4,1,1,2]);
 for my $in (
   $x,
