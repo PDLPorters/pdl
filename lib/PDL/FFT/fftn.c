@@ -354,14 +354,18 @@ factorise(ptrdiff_t dim_length, int *factors_count, int *nsquarefactors, ptrdiff
  * singleton's mixed radix routine
  */
 static char *
-FFTRADIX (REAL Re [],
-	  REAL Im [],
-	  size_t total_elements,
-	  size_t dim_length,
-	  size_t next_dim_stride,
-	  int iSign,
-	  int factors_count,
-	  size_t perms_count)
+FFTRADIX(
+  REAL Re [],
+  REAL Im [],
+  size_t total_elements,
+  size_t dim_length,
+  size_t next_dim_stride,
+  int iSign,
+  ptrdiff_t factors[],
+  int nFactor,
+  int factors_count,
+  int nsquarefactors,
+  size_t perms_count)
 {
 #ifndef FFTRADIX_RETURN
 #define FFTRADIX_RETURN(v) \
@@ -369,7 +373,7 @@ FFTRADIX (REAL Re [],
     if (Tmp) free(Tmp); \
     if (Cos) free(Cos); \
     if (Sin) free(Sin); \
-    if (Perm) free(Perm); \
+    if (perms) free(perms); \
     return v; \
   } while (0)
 #endif
@@ -383,9 +387,9 @@ FFTRADIX (REAL Re [],
   FFTRADIX_MALLOC(CPLXFIX, Tmp, factors_count); /* temp space for complex data */
   FFTRADIX_MALLOC(REALFIX, Cos, factors_count); /* Cosine values */
   FFTRADIX_MALLOC(REALFIX, Sin, factors_count); /* Sine values */
-  FFTRADIX_MALLOC(int, Perm, perms_count);
+  FFTRADIX_MALLOC(int, perms, perms_count);
 #undef FFTRADIX_MALLOC
-  if (!Tmp || !Cos || !Sin || !Perm) FFTRADIX_RETURN("insufficient memory");
+  if (!Tmp || !Cos || !Sin || !perms) FFTRADIX_RETURN("insufficient memory");
 
 #ifndef FFT_RADIX4
   REALFIX s60 = SIN60;		/* sin(60 deg) */
@@ -417,13 +421,6 @@ FFTRADIX (REAL Re [],
   REALFIX radf = pi2 * (REALFIX) dim_stride;
   pi2 *= 2.0;			/* use 2 PI from here on */
 
-  /* determine the factors of n */
-  int nsquarefactors, nFactor;
-  ptrdiff_t factor[NFACTOR];
-  char *ret = factorise(dim_length, &nFactor, &nsquarefactors, factor, NFACTOR);
-  if (ret)
-    return ret;
-
   int i_factor = 0;
   int cached_radix = 0;
   /* compute fourier transform */
@@ -434,7 +431,7 @@ FFTRADIX (REAL Re [],
     sd = sin (sd + sd);
     int kk = 0;
 
-    switch (factor [i_factor]) {
+    switch (factors[i_factor]) {
       case 2:
         /* transform for factor of 2 (including rotation factor) */
         stage_stride /= 2;
@@ -558,10 +555,10 @@ FFTRADIX (REAL Re [],
         break;
  #else	/* FFT_RADIX4 */
         int ispan = stage_stride;
-        int k = factor [i_factor];
-        stage_stride /= factor [i_factor];
+        int k = factors[i_factor];
+        stage_stride /= factors[i_factor];
 
-        switch (factor [i_factor]) {
+        switch (factors[i_factor]) {
           case 3:	/* transform for factor of 3 (optional code) */
             do {
               do {
@@ -626,7 +623,7 @@ FFTRADIX (REAL Re [],
           }
 
         default:
-          k = factor [i_factor];
+          k = factors[i_factor];
           if (cached_radix != k) {
             cached_radix = k;
             REALFIX s1 = pi2 / (REALFIX) cached_radix;
@@ -737,24 +734,24 @@ FFTRADIX (REAL Re [],
 /* permute the results to normal order -- done in two stages */
 /* permutation for square factors of n */
 Permute_Results:
-  Perm [0] = next_dim_offset;
+  perms[0] = next_dim_offset;
   if (nsquarefactors) {
     int k3;
     {
       int k = nsquarefactors << 1;
       if (k >= nFactor)
         k--;
-      Perm [k+1] = dim_stride;
+      perms[k+1] = dim_stride;
       int j = 0;
       do {
-        Perm [j+1] = Perm [j] / factor [j];
-        Perm [k] = Perm [k+1] * factor [j];
+        perms[j+1] = perms[j] / factors[j];
+        perms[k] = perms[k+1] * factors[j];
         j++;
         k--;
       } while (j < k);
-      k3 = Perm [k+1];
+      k3 = perms[k+1];
     }
-    stage_stride = Perm [1];
+    stage_stride = perms[1];
     int kk = dim_stride;
     int k2 = stage_stride;
     if (dim_length != total_elements) {
@@ -778,9 +775,9 @@ Permute_Results:
       do {
         int j = 0;
         do {
-          k2 -= Perm [j++];
-          k2 += Perm [j+1];
-        } while (k2 > Perm [j]-1);
+          k2 -= perms[j++];
+          k2 += perms[j+1];
+        } while (k2 > perms[j]-1);
         do {
           if (kk < k2)
             goto Permute_Multi;
@@ -800,9 +797,9 @@ Permute_Single:
       do {
         int j = 0;
         do {
-          k2 -= Perm [j++];
-          k2 += Perm [j+1];
-        } while (k2 > Perm [j]-1);
+          k2 -= perms[j++];
+          k2 += perms[j+1];
+        } while (k2 > perms[j]-1);
         do {
           if (kk < k2)
             goto Permute_Single;
@@ -816,16 +813,16 @@ Permute_Single:
 
   if ((nsquarefactors << 1) + 1 >= nFactor)
     FFTRADIX_RETURN(NULL);
-  int ispan = Perm [nsquarefactors];
+  int ispan = perms[nsquarefactors];
 
   /* permutation for square-free factors of n */
   int j = nFactor - nsquarefactors;
-  factor [j] = 1;
+  factors[j] = 1;
   do {
-    factor [j - 1] *= factor [j];
+    factors[j - 1] *= factors[j];
     j--;
   } while (j != nsquarefactors);
-  max_index = factor [nsquarefactors] - 1;
+  max_index = factors[nsquarefactors] - 1;
   nsquarefactors++;
   if (max_index > perms_count)
     FFTRADIX_RETURN("exceeded number of permutations");
@@ -833,33 +830,33 @@ Permute_Single:
   int jj = 0;
   for (j = 0; j < max_index; j++) {
     int k = nsquarefactors + 1;
-    int k2 = factor [nsquarefactors - 1];
-    int kk = factor [k - 1];
+    int k2 = factors[nsquarefactors - 1];
+    int kk = factors[k - 1];
     jj += kk;
     while (jj >= k2) {
       jj -= k2;
       k2 = kk;
-      kk = factor [k++];
+      kk = factors[k++];
       jj += kk;
     }
-    Perm [j] = jj;
+    perms[j] = jj;
   }
   /* determine the permutation cycles of length greater than 1 */
   int k3;
   for (j = 0;;) {
     int kk;
     do {
-      kk = Perm [j++];
+      kk = perms[j++];
     } while (kk < 0);
     if (kk != j) {
       do {
         int k = kk-1;
-        kk = Perm [k];
-        Perm [k] = -kk;
+        kk = perms[k];
+        perms[k] = -kk;
       } while (kk != j);
       k3 = kk;
     } else {
-      Perm [j - 1] = -j;
+      perms[j - 1] = -j;
       if (j == max_index)
         break;		/* exit infinite loop */
     }
@@ -873,13 +870,13 @@ Permute_Single:
     j = k3;
     int ii = end_offset - inc;
     do {
-      while (Perm [--j] < 0);
+      while (perms[--j] < 0);
       jj = dim_stride;
       do {
         stage_stride = jj < factors_count ? jj : factors_count;
 
         jj -= stage_stride;
-        int k = Perm [j];
+        int k = perms[j];
         int kk = dim_stride * k + ii + jj;
         int k1 = kk + stage_stride;
         int k2 = 0;
@@ -891,8 +888,8 @@ Permute_Single:
 
         do {
           k1 = kk + stage_stride;
-          k2 = k1 - dim_stride * (k + Perm [k - 1]);
-          k = -Perm [k - 1];
+          k2 = k1 - dim_stride * (k + perms[k - 1]);
+          k = -perms[k - 1];
           do {
             Re_Data (k1) = Re_Data (k2);
             Im_Data (k1) = Im_Data (k2);
@@ -925,22 +922,32 @@ FFTN FFTN_ARGS(REAL)
   char *ret = calc_factor_perms(&ndim, dims, &total_elements, &factors_count, &perms_count);
   if (ret)
     return ret;
+  int nsquarefactors, nFactor;
+  ptrdiff_t factors[NFACTOR];
   /* loop over the dimensions: */
   if (dims != NULL) {
     size_t next_dim_stride = 1;
     int i;
     for (i = 0; i < ndim; i++) {
+      ret = factorise(dims[i], &nFactor, &nsquarefactors, factors, NFACTOR);
+      if (ret)
+        return ret;
       next_dim_stride *= dims [i];
-      char *ret = FFTRADIX (Re, Im, total_elements, dims [i], next_dim_stride, iSign,
-                      factors_count, perms_count);
-      /* exit, clean-up already done */
+      ret = FFTRADIX(Re, Im, total_elements, dims[i],
+        next_dim_stride, iSign,
+        factors, nFactor, factors_count, nsquarefactors,
+        perms_count);
       if (ret)
         return ret;
     }
   } else {
-    char *ret = FFTRADIX (Re, Im, total_elements, total_elements, total_elements, iSign,
-                    factors_count, perms_count);
-    /* exit, clean-up already done */
+    ret = factorise(total_elements, &nFactor, &nsquarefactors, factors, NFACTOR);
+    if (ret)
+      return ret;
+    ret = FFTRADIX(Re, Im, total_elements, total_elements,
+      total_elements, iSign,
+      factors, nFactor, factors_count, nsquarefactors,
+      perms_count);
     if (ret)
       return ret;
   }
