@@ -190,10 +190,6 @@
 #endif
 /*}}}*/
 
-#define NFACTOR	64
-#define REALFIX       	long double
-#define CPLXFIX       	long double complex
-
 /*
  * use macros to access the Real/Imaginary parts so that it's possible
  * to substitute different macros if a complex struct is used
@@ -251,7 +247,7 @@ char *calc_factor_perms(
   return "dimension error";
 }
 
-static ptrdiff_t MAX_J = 1 << ((sizeof(ptrdiff_t) * (CHAR_BIT/2)) - 2);
+static ptrdiff_t MAX_J = 1 << ((FFT_NFACTOR/2) - 2);
 /* return error or NULL */
 char *
 factorise(ptrdiff_t dim_length, int *factors_count, int *nsquarefactors, ptrdiff_t *factor, ptrdiff_t bufsiz)
@@ -923,13 +919,13 @@ FFTN FFTN_ARGS(REAL)
   if (ret)
     return ret;
   int nsquarefactors, nFactor;
-  ptrdiff_t factors[NFACTOR];
+  ptrdiff_t factors[FFT_NFACTOR];
   /* loop over the dimensions: */
   if (dims != NULL) {
     size_t next_dim_stride = 1;
     int i;
     for (i = 0; i < ndim; i++) {
-      ret = factorise(dims[i], &nFactor, &nsquarefactors, factors, NFACTOR);
+      ret = factorise(dims[i], &nFactor, &nsquarefactors, factors, FFT_NFACTOR);
       if (ret)
         return ret;
       next_dim_stride *= dims [i];
@@ -941,7 +937,7 @@ FFTN FFTN_ARGS(REAL)
         return ret;
     }
   } else {
-    ret = factorise(total_elements, &nFactor, &nsquarefactors, factors, NFACTOR);
+    ret = factorise(total_elements, &nFactor, &nsquarefactors, factors, FFT_NFACTOR);
     if (ret)
       return ret;
     ret = FFTRADIX(Re, Im, total_elements, total_elements,

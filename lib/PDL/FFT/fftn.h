@@ -83,6 +83,10 @@
 
 #include <stddef.h>
 
+#define FFT_NFACTOR (sizeof(ptrdiff_t) * (CHAR_BIT))
+#define REALFIX         long double
+#define CPLXFIX         long double complex
+
 #ifdef __cplusplus
 extern "C" {
 #endif
