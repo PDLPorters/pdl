@@ -250,14 +250,21 @@ char *calc_factor_perms(
 static ptrdiff_t MAX_J = 1 << ((FFT_NFACTOR/2) - 2);
 /* return error or NULL */
 char *
-factorise(ptrdiff_t dim_length, int *factors_count, int *nsquarefactors, ptrdiff_t *factor, ptrdiff_t bufsiz)
+factorise(
+  ptrdiff_t dim_length,
+  int *factors_count, int *nsquarefactors,
+  ptrdiff_t *factor, ptrdiff_t bufsiz,
+  ptrdiff_t *max_factor, ptrdiff_t *unpaired_factors_product
+)
 {
 #define MAYBE_PUSH(val) \
     do { if (factor && *factors_count >= bufsiz) return "factorise exceeded buffer"; \
+    if (max_factor && *max_factor < val) *max_factor = val; \
     if (factor) factor[*factors_count] = val; } while (0)
   if (dim_length < 1) return "can't factorise < 1";
   *factors_count = 0;
   *nsquarefactors = 0;
+  if (max_factor) *max_factor = 0;
   /* determine the factors of n */
   while ((dim_length % 16) == 0) {	/* factors of 4 */
     MAYBE_PUSH(4);
@@ -275,6 +282,7 @@ factorise(ptrdiff_t dim_length, int *factors_count, int *nsquarefactors, ptrdiff
     if (j >= MAX_J) break; /* squaring will overflow */
     jj = j * j;
   } while (jj <= dim_length);
+  if (unpaired_factors_product) *unpaired_factors_product = dim_length;
   if (dim_length <= 4) {
     *nsquarefactors = *factors_count;
     MAYBE_PUSH(dim_length);
@@ -925,7 +933,7 @@ FFTN FFTN_ARGS(REAL)
     size_t next_dim_stride = 1;
     int i;
     for (i = 0; i < ndim; i++) {
-      ret = factorise(dims[i], &nFactor, &nsquarefactors, factors, FFT_NFACTOR);
+      ret = factorise(dims[i], &nFactor, &nsquarefactors, factors, FFT_NFACTOR, NULL, NULL);
       if (ret)
         return ret;
       next_dim_stride *= dims [i];
@@ -937,7 +945,7 @@ FFTN FFTN_ARGS(REAL)
         return ret;
     }
   } else {
-    ret = factorise(total_elements, &nFactor, &nsquarefactors, factors, FFT_NFACTOR);
+    ret = factorise(total_elements, &nFactor, &nsquarefactors, factors, FFT_NFACTOR, NULL, NULL);
     if (ret)
       return ret;
     ret = FFTRADIX(Re, Im, total_elements, total_elements,

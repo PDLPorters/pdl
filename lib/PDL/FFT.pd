@@ -100,7 +100,7 @@ pp_def('factors_count',
   CHeader => qq{#include "fftn.h"\n},
   Code => pp_line_numbers(__LINE__,<<'EOF'),
     int nsquarefactors = 0, nf;
-    char *ret = factorise($in(), &nf, &nsquarefactors, NULL, 0);
+    char *ret = factorise($in(), &nf, &nsquarefactors, NULL, 0, NULL, NULL);
     if (ret)
       $CROAK("%s", ret);
     $nfactors() = nf;
@@ -123,7 +123,7 @@ pp_def('factorise',
   Code => pp_line_numbers(__LINE__,<<'EOF'),
     int nsquarefactors = 0, nf;
     loop(n) %{
-      char *ret = factorise($in(), &nf, &nsquarefactors, &$factors(nfac=>0), $SIZE(nfac));
+      char *ret = factorise($in(), &nf, &nsquarefactors, &$factors(nfac=>0), $SIZE(nfac), NULL, NULL);
       if (ret)
         $CROAK("%s", ret);
       loop(nfac=nf) %{ $factors() = 1; %}

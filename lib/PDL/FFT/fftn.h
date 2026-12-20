@@ -102,9 +102,11 @@ extern "C" {
    extern char *fftnf FFTN_ARGS(float);
    extern char *fftnl FFTN_ARGS(long double);
 
-   extern char *factorise (
-      ptrdiff_t dim_length, int *factors_count, int *nsquarefactors,
-      ptrdiff_t *factor, ptrdiff_t bufsiz
+   extern char *factorise(
+     ptrdiff_t dim_length,
+     int *factors_count, int *nsquarefactors,
+     ptrdiff_t *factor, ptrdiff_t bufsiz,
+     ptrdiff_t *max_factor, ptrdiff_t *unpaired_factors_product
    );
 
 #ifdef __cplusplus
