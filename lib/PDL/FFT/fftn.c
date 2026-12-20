@@ -240,7 +240,6 @@ static char *calc_factor_perms(
 )
 {
   /* determine maximum number of factors and permutations */
-#if 1
   /*
    * follow John Beale's example, just use the largest dimension and don't
    * worry about excess allocation.  May be someone else will do it?
@@ -254,11 +253,6 @@ static char *calc_factor_perms(
   } else {
     *maxFactors = *maxPerm = total_elements;
   }
-#else
-  /* use the constants used in the original Fortran code */
-  *maxFactors = 23;
-  *maxPerm = 209;
-#endif
   return NULL;
 }
 
