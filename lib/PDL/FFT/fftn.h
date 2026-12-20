@@ -109,7 +109,10 @@ extern "C" {
 		     int   /* isign */,
 		     long double /* scaling */);
 
-   extern ptrdiff_t factorise (ptrdiff_t dim_length, int * nsquarefactors, ptrdiff_t *factor, ptrdiff_t bufsiz);
+   extern char *factorise (
+      ptrdiff_t dim_length, int *factors_count, int *nsquarefactors,
+      ptrdiff_t *factor, ptrdiff_t bufsiz
+   );
 
 #ifdef __cplusplus
 }

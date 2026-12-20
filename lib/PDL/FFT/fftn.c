@@ -261,48 +261,49 @@ static char *calc_factor_perms(
   return NULL;
 }
 
-/* return the number of factors */
-ptrdiff_t
-factorise (ptrdiff_t dim_length, int * nsquarefactors, ptrdiff_t *factor, ptrdiff_t bufsiz)
+/* return error or NULL */
+char *
+factorise(ptrdiff_t dim_length, int *factors_count, int *nsquarefactors, ptrdiff_t *factor, ptrdiff_t bufsiz)
 {
 #define MAYBE_PUSH(val) \
-    do { if (factor && nFactor >= bufsiz) return nFactor+1; \
-    if (factor) factor [nFactor] = val; } while (0)
-  int nFactor = 0;
+    do { if (factor && *factors_count >= bufsiz) return "factorise exceeded buffer"; \
+    if (factor) factor[*factors_count] = val; } while (0)
+  if (dim_length < 1) return "can't factorise < 1";
+  *factors_count = 0;
   *nsquarefactors = 0;
   /* determine the factors of n */
   while ((dim_length % 16) == 0) {	/* factors of 4 */
     MAYBE_PUSH(4);
-    nFactor++;
+    *factors_count += 1;
     dim_length /= 16;
   }
   int j = 3, jj = 9;		/* factors of 3, 5, 7, ... */
   do {
     while ((dim_length % jj) == 0) {
       MAYBE_PUSH(j);
-      nFactor++;
+      *factors_count += 1;
       dim_length /= jj;
     }
     j += 2;
     jj = j * j;
   } while (jj <= dim_length);
   if (dim_length <= 4) {
-    *nsquarefactors = nFactor;
+    *nsquarefactors = *factors_count;
     MAYBE_PUSH(dim_length);
     if (dim_length != 1)
-      nFactor++;
+      *factors_count += 1;
   } else {
     if (!(dim_length & 0x3)) { /* exactly divisible by 4 */
       MAYBE_PUSH(2);
-      nFactor++;
+      *factors_count += 1;
       dim_length /= 4;
     }
-    *nsquarefactors = nFactor;
+    *nsquarefactors = *factors_count;
     j = 2;
     do {
       if ((dim_length % j) == 0) {
         MAYBE_PUSH(j);
-        nFactor++;
+        *factors_count += 1;
         dim_length /= j;
       }
       j = (j + 1) | 1; /* ensure odd */
@@ -312,10 +313,10 @@ factorise (ptrdiff_t dim_length, int * nsquarefactors, ptrdiff_t *factor, ptrdif
     j = *nsquarefactors;
     do {
       MAYBE_PUSH(factor[j-1]);
-      nFactor++, j--;
+      *factors_count += 1; j--;
     } while (j);
   }
-  return nFactor;
+  return NULL;
 #undef MAYBE_PUSH
 }
 
@@ -383,8 +384,6 @@ FFTRADIX (REAL Re [],
   if (dim_length < 2)
     return NULL;
 
-  ptrdiff_t nFactor, factor[NFACTOR];
-
 #ifndef FFTRADIX_MALLOC
 #define FFTRADIX_MALLOC(t, p, n) \
   t *p = malloc(sizeof(t) * n);
@@ -427,12 +426,11 @@ FFTRADIX (REAL Re [],
   pi2 *= 2.0;			/* use 2 PI from here on */
 
   /* determine the factors of n */
-  int nsquarefactors;
-  nFactor = factorise (dim_length, &nsquarefactors, factor, NFACTOR);
-  /* test that nFactors is in range */
-  if (nFactor > NFACTOR) {
-    FFTRADIX_RETURN("exceeded number of factors");
-  }
+  int nsquarefactors, nFactor;
+  ptrdiff_t factor[NFACTOR];
+  char *ret = factorise(dim_length, &nFactor, &nsquarefactors, factor, NFACTOR);
+  if (ret)
+    return ret;
 
   int i_factor = 0;
   int cached_radix = 0;

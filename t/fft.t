@@ -37,8 +37,11 @@ is $@, '', 'no error with 52488=11 factors';
   '), 'right factor values';
   is_pdl $got->prodover, $in, 'factor roundtrip';
   eval { PDL::_factorise_int(long(8), PDL->null, 2) };
-  like $@, qr/returned 3 factors, > 2/;
+  like $@, qr/factorise exceeded buffer/;
 }
+
+eval { long(0)->factorise };
+like $@, qr/can't factorise/;
 
 my $pa = rfits("lib/PDL/Demos/m51.fits");
 

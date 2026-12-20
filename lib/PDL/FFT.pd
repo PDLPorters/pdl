@@ -94,10 +94,13 @@ pp_def('factors_count',
   Pars => 'in(); int [o] nfactors();',
   GenericTypes => $I,
   CHeader => qq{#include "fftn.h"\n},
-  Code => '
-    int nsquarefactors = 0;
-    $nfactors() = factorise($in(), &nsquarefactors, NULL, 0);
-  ',
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
+    int nsquarefactors = 0, nf;
+    char *ret = factorise($in(), &nf, &nsquarefactors, NULL, 0);
+    if (ret)
+      $CROAK("%s", ret);
+    $nfactors() = nf;
+EOF
   Doc=><<'EOF',
 =for ref
 
@@ -113,15 +116,15 @@ pp_def('factorise',
   OtherPars => 'PDL_Indx nf => nfac',
   GenericTypes => $I,
   CHeader => qq{#include "fftn.h"\n},
-  Code => '
-    int nsquarefactors = 0;
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
+    int nsquarefactors = 0, nf;
     loop(n) %{
-      int nf = factorise($in(), &nsquarefactors, &$factors(nfac=>0), $SIZE(nfac));
-      if (nf > $SIZE(nfac))
-        $CROAK("returned %d factors, > %td", nf, $SIZE(nfac));
+      char *ret = factorise($in(), &nf, &nsquarefactors, &$factors(nfac=>0), $SIZE(nfac));
+      if (ret)
+        $CROAK("%s", ret);
       loop(nfac=nf) %{ $factors() = 1; %}
     %}
-  ',
+EOF
   Doc=><<'EOF',
 =for ref
 
@@ -150,10 +153,10 @@ pp_def('fft',
   Pars => '[io]real(n); [io]imag(n);',
   GenericTypes => $F,
   CHeader => qq{#include "fftn.h"\n},
-  Code => '
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
     char *ret = fftn$TFDE(f,,l)($SIZE(n), NULL, $P(real), $P(imag), -1, 1.);
     if (ret) $CROAK("%s", ret);
-  ',
+EOF
   Doc=><<'EOF',
 =for ref
 
@@ -200,10 +203,10 @@ pp_def('ifft',
   Pars => '[io]real(n); [io]imag(n);',
   GenericTypes => $F,
   CHeader => qq{#include "fftn.h"\n},
-  Code => '
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
     char *ret = fftn$TFDE(f,,l)($SIZE(n), NULL, $P(real), $P(imag), 1, -1.);
     if (ret) $CROAK("%s", ret);
-  ',
+EOF
   Doc=><<'EOF',
 =for ref
 
