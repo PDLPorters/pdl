@@ -95,8 +95,8 @@ pp_def('factors_count',
   GenericTypes => $I,
   CHeader => qq{#include "fftn.h"\n},
   Code => '
-    int kt = 0;
-    $nfactors() = factorise($in(), &kt, NULL, 0);
+    int nsquarefactors = 0;
+    $nfactors() = factorise($in(), &nsquarefactors, NULL, 0);
   ',
   Doc=><<'EOF',
 =for ref
@@ -109,14 +109,14 @@ EOF
 );
 
 pp_def('factorise',
-  Pars => 'in(n); int [o] factors(nfac,n);',
+  Pars => 'in(n); indx [o] factors(nfac,n);',
   OtherPars => 'PDL_Indx nf => nfac',
   GenericTypes => $I,
   CHeader => qq{#include "fftn.h"\n},
   Code => '
-    int kt = 0;
+    int nsquarefactors = 0;
     loop(n) %{
-      int nf = factorise($in(), &kt, &$factors(nfac=>0), $SIZE(nfac));
+      int nf = factorise($in(), &nsquarefactors, &$factors(nfac=>0), $SIZE(nfac));
       if (nf > $SIZE(nfac))
         $CROAK("returned %d factors, > %td", nf, $SIZE(nfac));
       loop(nfac=nf) %{ $factors() = 1; %}

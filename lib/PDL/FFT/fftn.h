@@ -80,6 +80,9 @@
  * ----------------------------------------------------------------------*/
 #ifndef _FFTN_H
 #define _FFTN_H
+
+#include <stddef.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -106,7 +109,7 @@ extern "C" {
 		     int   /* isign */,
 		     long double /* scaling */);
 
-   extern int factorise (int nPass, int * kt, int *factor, int bufsiz);
+   extern ptrdiff_t factorise (ptrdiff_t dim_length, int * nsquarefactors, ptrdiff_t *factor, ptrdiff_t bufsiz);
 
 #ifdef __cplusplus
 }

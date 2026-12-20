@@ -189,7 +189,7 @@
 #endif
 /*}}}*/
 
-#define NFACTOR	32
+#define NFACTOR	64
 #define REALFIX       	long double
 #define CPLXFIX       	long double complex
 
@@ -262,8 +262,8 @@ static char *calc_factor_perms(
 }
 
 /* return the number of factors */
-int
-factorise (int dim_length, int * nsquarefactors, int *factor, int bufsiz)
+ptrdiff_t
+factorise (ptrdiff_t dim_length, int * nsquarefactors, ptrdiff_t *factor, ptrdiff_t bufsiz)
 {
   int nFactor = 0;
   *nsquarefactors = 0;
@@ -380,7 +380,7 @@ FFTRADIX (REAL Re [],
   if (dim_length < 2)
     return NULL;
 
-  int nFactor, factor[NFACTOR];
+  ptrdiff_t nFactor, factor[NFACTOR];
 
 #ifndef FFTRADIX_MALLOC
 #define FFTRADIX_MALLOC(t, p, n) \
