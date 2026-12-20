@@ -52,8 +52,8 @@
  *
  * ----------------------------------------------------------------------*
  * int fftradix (REAL Re[], REAL Im[], size_t total_elements, size_t dim_length,
- *		 size_t next_dim_stride, int iSign, size_t maxFactors,
- *		 size_t maxPerm);
+ *		 size_t next_dim_stride, int iSign, int factors_count,
+ *		 size_t perms_count);
  *
  * Re and Im hold the real and imaginary components of the data, and
  * return the resulting real and imaginary Fourier coefficients.
@@ -201,7 +201,10 @@
 #define Re_Data(i)	Re[i]
 #define Im_Data(i)	Im[i]
 
-static char *calc_dim(size_t *ndim, const size_t dims [], size_t *total_elements)
+char *calc_factor_perms(
+  size_t *ndim, const size_t dims [], size_t *total_elements,
+  int *factors_count, size_t *perms_count
+)
 {
   /*
    * tally the number of elements in the data array
@@ -229,16 +232,6 @@ static char *calc_dim(size_t *ndim, const size_t dims [], size_t *total_elements
       *ndim += 1;
     }
   }
-  return NULL;
-  Dimension_Error:
-  return "dimension error";
-}
-
-static char *calc_factor_perms(
-  size_t ndim, const size_t dims [], size_t total_elements,
-  int *maxFactors, int *maxPerm
-)
-{
   /* determine maximum number of factors and permutations */
   /*
    * follow John Beale's example, just use the largest dimension and don't
@@ -246,14 +239,16 @@ static char *calc_factor_perms(
    */
   if (dims != NULL) {
     int i;
-    for (*maxFactors = *maxPerm = 1, i = 0; i < ndim; i++) {
-      if (dims [i] > *maxFactors) *maxFactors = dims [i];
-      if (dims [i] > *maxPerm) *maxPerm = dims [i];
+    for (*factors_count = *perms_count = 1, i = 0; i < *ndim; i++) {
+      if (dims [i] > *factors_count) *factors_count = dims [i];
+      if (dims [i] > *perms_count) *perms_count = dims [i];
     }
   } else {
-    *maxFactors = *maxPerm = total_elements;
+    *factors_count = *perms_count = *total_elements;
   }
   return NULL;
+  Dimension_Error:
+  return "dimension error";
 }
 
 static ptrdiff_t MAX_J = 1 << ((sizeof(ptrdiff_t) * (CHAR_BIT/2)) - 2);
@@ -365,8 +360,8 @@ FFTRADIX (REAL Re [],
 	  size_t dim_length,
 	  size_t next_dim_stride,
 	  int iSign,
-	  int maxFactors,
-	  int maxPerm)
+	  int factors_count,
+	  size_t perms_count)
 {
 #ifndef FFTRADIX_RETURN
 #define FFTRADIX_RETURN(v) \
@@ -385,10 +380,10 @@ FFTRADIX (REAL Re [],
 #define FFTRADIX_MALLOC(t, p, n) \
   t *p = malloc(sizeof(t) * n);
 #endif
-  FFTRADIX_MALLOC(CPLXFIX, Tmp, maxFactors); /* temp space for complex data */
-  FFTRADIX_MALLOC(REALFIX, Cos, maxFactors); /* Cosine values */
-  FFTRADIX_MALLOC(REALFIX, Sin, maxFactors); /* Sine values */
-  FFTRADIX_MALLOC(int, Perm, maxPerm);
+  FFTRADIX_MALLOC(CPLXFIX, Tmp, factors_count); /* temp space for complex data */
+  FFTRADIX_MALLOC(REALFIX, Cos, factors_count); /* Cosine values */
+  FFTRADIX_MALLOC(REALFIX, Sin, factors_count); /* Sine values */
+  FFTRADIX_MALLOC(int, Perm, perms_count);
 #undef FFTRADIX_MALLOC
   if (!Tmp || !Cos || !Sin || !Perm) FFTRADIX_RETURN("insufficient memory");
 
@@ -637,7 +632,7 @@ FFTRADIX (REAL Re [],
             REALFIX s1 = pi2 / (REALFIX) cached_radix;
             REALFIX c1 = cos (s1);
             s1 = sin (s1);
-            if (cached_radix > maxFactors)
+            if (cached_radix > factors_count)
               FFTRADIX_RETURN("exceeded number of factors");
             Cos [cached_radix - 1] = 1.0;
             Sin [cached_radix - 1] = 0.0;
@@ -832,7 +827,7 @@ Permute_Single:
   } while (j != nsquarefactors);
   max_index = factor [nsquarefactors] - 1;
   nsquarefactors++;
-  if (max_index > maxPerm)
+  if (max_index > perms_count)
     FFTRADIX_RETURN("exceeded number of permutations");
 
   int jj = 0;
@@ -870,7 +865,7 @@ Permute_Single:
     }
   }
 
-  maxFactors *= inc;
+  factors_count *= inc;
 
   /* reorder a and b, following the permutation cycles */
   while (end_offset >= ispan) {
@@ -881,7 +876,7 @@ Permute_Single:
       while (Perm [--j] < 0);
       jj = dim_stride;
       do {
-        stage_stride = jj < maxFactors ? jj : maxFactors;
+        stage_stride = jj < factors_count ? jj : factors_count;
 
         jj -= stage_stride;
         int k = Perm [j];
@@ -923,20 +918,11 @@ Permute_Single:
 }
 
 char *
-FFTN (size_t ndim,
-      const size_t dims [],
-      REAL Re [],
-      REAL Im [],
-      int iSign,
-      REAL scaling)
+FFTN FFTN_ARGS(REAL)
 {
-  size_t total_elements;
-  char *ret = calc_dim(&ndim, dims, &total_elements);
-  if (ret)
-    return ret;
-
-  int maxFactors, maxPerm;
-  ret = calc_factor_perms(ndim, dims, total_elements, &maxFactors, &maxPerm);
+  size_t total_elements, perms_count;
+  int factors_count;
+  char *ret = calc_factor_perms(&ndim, dims, &total_elements, &factors_count, &perms_count);
   if (ret)
     return ret;
   /* loop over the dimensions: */
@@ -946,14 +932,14 @@ FFTN (size_t ndim,
     for (i = 0; i < ndim; i++) {
       next_dim_stride *= dims [i];
       char *ret = FFTRADIX (Re, Im, total_elements, dims [i], next_dim_stride, iSign,
-                      maxFactors, maxPerm);
+                      factors_count, perms_count);
       /* exit, clean-up already done */
       if (ret)
         return ret;
     }
   } else {
     char *ret = FFTRADIX (Re, Im, total_elements, total_elements, total_elements, iSign,
-                    maxFactors, maxPerm);
+                    factors_count, perms_count);
     /* exit, clean-up already done */
     if (ret)
       return ret;

@@ -86,28 +86,17 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-   /* double precision routine */
-   extern char * fftn (size_t /* ndim */,
-		    const size_t /* dims */[],
-		    double /* Re */[],
-		    double /* Im */[],
-		    int /* isign */,
-		    double /* scaling */);
+#define FFTN_ARGS(real) \
+   (size_t ndim, \
+    const size_t dims [], \
+    real Re [], \
+    real Im [], \
+    int iSign, \
+    real scaling)
 
-   /* float precision routine */
-   extern char * fftnf (size_t /* ndim */,
-		     const size_t /* dims */[],
-		     float /* Re */[],
-		     float /* Im */[],
-		     int   /* isign */,
-		     float /* scaling */);
-
-   extern char * fftnl (size_t /* ndim */,
-		     const size_t /* dims */[],
-		     long double /* Re */[],
-		     long double /* Im */[],
-		     int   /* isign */,
-		     long double /* scaling */);
+   extern char *fftn FFTN_ARGS(double);
+   extern char *fftnf FFTN_ARGS(float);
+   extern char *fftnl FFTN_ARGS(long double);
 
    extern char *factorise (
       ptrdiff_t dim_length, int *factors_count, int *nsquarefactors,
