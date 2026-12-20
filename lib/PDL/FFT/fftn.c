@@ -170,6 +170,7 @@
 /* we use CPP to re-include this same file for double/float cases */
 
 #include <stdlib.h>
+#include <limits.h>
 #include <complex.h>
 #include <tgmath.h>
 #include "fftn.h"
@@ -261,6 +262,7 @@ static char *calc_factor_perms(
   return NULL;
 }
 
+static ptrdiff_t MAX_J = 1 << ((sizeof(ptrdiff_t) * (CHAR_BIT/2)) - 2);
 /* return error or NULL */
 char *
 factorise(ptrdiff_t dim_length, int *factors_count, int *nsquarefactors, ptrdiff_t *factor, ptrdiff_t bufsiz)
@@ -277,7 +279,7 @@ factorise(ptrdiff_t dim_length, int *factors_count, int *nsquarefactors, ptrdiff
     *factors_count += 1;
     dim_length /= 16;
   }
-  int j = 3, jj = 9;		/* factors of 3, 5, 7, ... */
+  ptrdiff_t j = 3, jj = 9;		/* factors of 3, 5, 7, ... */
   do {
     while ((dim_length % jj) == 0) {
       MAYBE_PUSH(j);
@@ -285,6 +287,7 @@ factorise(ptrdiff_t dim_length, int *factors_count, int *nsquarefactors, ptrdiff
       dim_length /= jj;
     }
     j += 2;
+    if (j >= MAX_J) break; /* squaring will overflow */
     jj = j * j;
   } while (jj <= dim_length);
   if (dim_length <= 4) {

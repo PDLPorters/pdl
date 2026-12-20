@@ -5,6 +5,7 @@ use PDL::FFT;
 use Test::More;
 use Test::Exception;
 use Test::PDL -atol => 0.01, -require_equal_types => 0;
+use Config;
 
 foreach my $type(double,float,cdouble,cfloat){
   my $pa = pdl($type,1,-1,1,-1);
@@ -42,6 +43,7 @@ is $@, '', 'no error with 52488=11 factors';
 
 eval { long(0)->factorise };
 like $@, qr/can't factorise/;
+is_pdl longlong(0x8000000B)->factorise->prodover, indx([0x8000000B]), 'no 32-bit overflow' if $Config{ptrsize} == 8;
 
 my $pa = rfits("lib/PDL/Demos/m51.fits");
 
