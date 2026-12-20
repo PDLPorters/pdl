@@ -1,5 +1,8 @@
 package PDL::Demos::Cartography_demo;
 
+use strict;
+use warnings;
+
 sub init {'
 use PDL::Transform::Cartography;
 '}

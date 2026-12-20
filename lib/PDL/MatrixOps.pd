@@ -12,10 +12,10 @@ $PDL::Core::Dev::EXTRAS{$::PDLMOD}{INC} .= qq{ "-I$::PDLBASE"};
 }
 
 pp_addpm({At=>'Top'},<<'EOD');
-=encoding utf8
-
 use strict;
 use warnings;
+
+=encoding utf8
 
 =head1 NAME
 

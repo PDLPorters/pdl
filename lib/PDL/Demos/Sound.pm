@@ -1,4 +1,7 @@
 package PDL::Demos::Sound;
+
+use strict;
+use warnings;
 use PDL::Demos;
 
 use File::Which qw/which/;

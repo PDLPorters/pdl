@@ -11,6 +11,10 @@ $PDL::Core::Dev::EXTRAS{$::PDLMOD}{INC} .= qq{ "-I$::PDLBASE"};
 }
 
 pp_addpm({At=>'Top'},<<'EOD');
+
+use strict;
+use warnings;
+
 =head1 NAME
 
 PDL::FFT - FFTs for PDL

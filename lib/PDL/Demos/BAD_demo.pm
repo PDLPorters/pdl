@@ -1,5 +1,7 @@
 package PDL::Demos::BAD_demo;
 use Carp;
+use strict;
+use warnings;
 require File::Spec;
 
 # try and find m51.fits

@@ -4,6 +4,9 @@
 
 package PDL::Demos::General;
 
+use strict;
+use warnings;
+
 sub info {('pdl', 'Introduction -- a tour of PDL')}
 
 my @demo = (

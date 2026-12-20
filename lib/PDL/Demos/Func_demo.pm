@@ -1,5 +1,7 @@
 package PDL::Demos::Func_demo;
 
+use strict;
+use warnings;
 use PDL::Graphics::Simple;
 use PDL::Func;
 

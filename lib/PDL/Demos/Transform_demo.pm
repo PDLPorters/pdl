@@ -1,5 +1,7 @@
 package PDL::Demos::Transform_demo;
 
+use strict;
+use warnings;
 use PDL::Graphics::Simple;
 use PDL::Transform;
 require File::Spec;
