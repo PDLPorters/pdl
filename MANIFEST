@@ -179,6 +179,7 @@ script/pdl.c
 script/pdldoc
 script/perldl
 script/pptemplate
+SECURITY.md
 t/00-report-prereqs.t
 t/01-pptest.t
 t/asciitable.fits

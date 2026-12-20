@@ -58,7 +58,6 @@ Makefile\.old
 ^lib/PDL/Core/pdl\.h$
 ^lib/PDL/Index\.pod$
 ^script/pdl$
-^SECURITY\.md$
 
 \b[\._]Inline
 ^\.\#.*
