@@ -265,19 +265,22 @@ static char *calc_factor_perms(
 ptrdiff_t
 factorise (ptrdiff_t dim_length, int * nsquarefactors, ptrdiff_t *factor, ptrdiff_t bufsiz)
 {
+#define MAYBE_PUSH(val) \
+    do { if (factor && nFactor >= bufsiz) return nFactor+1; \
+    if (factor) factor [nFactor] = val; } while (0)
   int nFactor = 0;
   *nsquarefactors = 0;
   /* determine the factors of n */
   while ((dim_length % 16) == 0) {	/* factors of 4 */
-    if (factor && nFactor >= bufsiz) return nFactor+1;
-    if (!factor) nFactor++; else factor [nFactor++] = 4;
+    MAYBE_PUSH(4);
+    nFactor++;
     dim_length /= 16;
   }
   int j = 3, jj = 9;		/* factors of 3, 5, 7, ... */
   do {
     while ((dim_length % jj) == 0) {
-      if (factor && nFactor >= bufsiz) return nFactor+1;
-      if (!factor) nFactor++; else factor [nFactor++] = j;
+      MAYBE_PUSH(j);
+      nFactor++;
       dim_length /= jj;
     }
     j += 2;
@@ -285,22 +288,21 @@ factorise (ptrdiff_t dim_length, int * nsquarefactors, ptrdiff_t *factor, ptrdif
   } while (jj <= dim_length);
   if (dim_length <= 4) {
     *nsquarefactors = nFactor;
-    if (factor && nFactor >= bufsiz) return nFactor+1;
-    if (factor) factor [nFactor] = dim_length;
+    MAYBE_PUSH(dim_length);
     if (dim_length != 1)
       nFactor++;
   } else {
     if (!(dim_length & 0x3)) { /* exactly divisible by 4 */
-      if (factor && nFactor >= bufsiz) return nFactor+1;
-      if (!factor) nFactor++; else factor [nFactor++] = 2;
+      MAYBE_PUSH(2);
+      nFactor++;
       dim_length /= 4;
     }
     *nsquarefactors = nFactor;
     j = 2;
     do {
       if ((dim_length % j) == 0) {
-        if (factor && nFactor >= bufsiz) return nFactor+1;
-        if (!factor) nFactor++; else factor [nFactor++] = j;
+        MAYBE_PUSH(j);
+        nFactor++;
         dim_length /= j;
       }
       j = (j + 1) | 1; /* ensure odd */
@@ -309,11 +311,12 @@ factorise (ptrdiff_t dim_length, int * nsquarefactors, ptrdiff_t *factor, ptrdif
   if (*nsquarefactors) {
     j = *nsquarefactors;
     do {
-      if (factor && nFactor >= bufsiz) return nFactor+1;
-      if (!factor) nFactor++, j--; else factor [nFactor++] = factor [--j];
+      MAYBE_PUSH(factor[j-1]);
+      nFactor++, j--;
     } while (j);
   }
   return nFactor;
+#undef MAYBE_PUSH
 }
 
 # define FFTN		FFT_CONCAT(fftn, FFT_SUFFIX) /* maybe trailing [fl] */
