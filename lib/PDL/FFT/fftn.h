@@ -52,7 +52,6 @@
  *
  * NDIM = the total number dimensions
  * DIMS = a vector of array sizes
- *	if NDIM is zero then DIMS must be zero-terminated
  *
  * RE and IM hold the real and imaginary components of the data, and
  * return the resulting real and imaginary Fourier coefficients.

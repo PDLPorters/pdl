@@ -246,58 +246,51 @@ factorise(
 )
 {
 #define MAYBE_PUSH(val) \
-    do { if (factor && *factors_count >= bufsiz) return "factorise exceeded buffer"; \
-    if (max_factor && *max_factor < val) *max_factor = val; \
-    if (factor) factor[*factors_count] = val; } while (0)
+    do { \
+      if (factor && *factors_count >= bufsiz) return "factorise exceeded buffer"; \
+      if (max_factor && *max_factor < val) *max_factor = val; \
+      if (factor) factor[*factors_count] = val; \
+      *factors_count += 1; \
+    } while (0)
   if (dim_length < 1) return "can't factorise < 1";
   *factors_count = 0;
   *nsquarefactors = 0;
   if (max_factor) *max_factor = 0;
-  /* determine the factors of n */
-  while ((dim_length % 16) == 0) {	/* factors of 4 */
+  while ((dim_length & 0xF) == 0) {	/* paired factors of 4 */
     MAYBE_PUSH(4);
-    *factors_count += 1;
-    dim_length /= 16;
+    dim_length >>= 4;
   }
-  ptrdiff_t j = 3, jj = 9;		/* factors of 3, 5, 7, ... */
-  do {
-    while ((dim_length % jj) == 0) {
+  ptrdiff_t j, jj;		/* factors of 3, 5, 7, ... */
+  for (j = 3; j < MAX_J && j * j <= dim_length; j += 2)
+    for (jj = j * j; (dim_length % jj) == 0; dim_length /= jj)
       MAYBE_PUSH(j);
-      *factors_count += 1;
-      dim_length /= jj;
-    }
-    j += 2;
-    if (j >= MAX_J) break; /* squaring will overflow */
-    jj = j * j;
-  } while (jj <= dim_length);
   if (unpaired_factors_product) *unpaired_factors_product = dim_length;
   if (dim_length <= 4) {
     *nsquarefactors = *factors_count;
-    MAYBE_PUSH(dim_length);
     if (dim_length != 1)
-      *factors_count += 1;
+      MAYBE_PUSH(dim_length);
   } else {
-    if (!(dim_length & 0x3)) { /* exactly divisible by 4 */
+    if ((dim_length & 0x3) == 0) { /* exactly divisible by 4 */
       MAYBE_PUSH(2);
-      *factors_count += 1;
-      dim_length /= 4;
+      dim_length >>= 2;
     }
     *nsquarefactors = *factors_count;
-    j = 2;
-    do {
+    if ((dim_length & 0x1) == 0) { /* exactly divisible by 2 */
+      MAYBE_PUSH(2);
+      dim_length >>= 1;
+    }
+    for (j = 3; j < MAX_J && j * j <= dim_length; j += 2) {
       if ((dim_length % j) == 0) {
         MAYBE_PUSH(j);
-        *factors_count += 1;
         dim_length /= j;
       }
-      j = (j + 1) | 1; /* ensure odd */
-    } while (j <= dim_length);
+    }
+    if (dim_length > 1) /* if j^2 exceeded, dim_length was prime */
+      MAYBE_PUSH(dim_length);
   }
   if (factor)
-    for (j = *nsquarefactors; j > 0; j--) {
+    for (j = *nsquarefactors; j > 0; j--)
       MAYBE_PUSH(factor[j - 1]);
-      *factors_count += 1;
-    }
   else
     *factors_count += *nsquarefactors;
   return NULL;
