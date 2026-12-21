@@ -85,12 +85,12 @@
  *
  * The data can also be stored in a single array with alternating
  * real and imaginary parts, the magnitude of iSign is changed to 2
- * to give correct indexing increment, and data [0] and data [1] used
+ * to give correct indexing increment, and data[0] and data[1] used
  * to pass the initial addresses for the sequences of real and
  * imaginary values,
  *
  * example:
- *	REAL data [2*total_elements];
+ *	REAL data[2*total_elements];
  *	fftradix (&data[0], &data[1], total_elements, dim_length, next_dim_stride, 2, maxf, maxp);
  *
  * for temporary allocation:
@@ -198,7 +198,7 @@
 #define Im_Data(i)	Im[i]
 
 char *calc_workspace(
-  size_t ndim, const ptrdiff_t dims [], size_t *total_elements,
+  size_t ndim, const ptrdiff_t dims[], size_t *total_elements,
   size_t *work_count, size_t *perms_count
 )
 {
@@ -213,8 +213,8 @@ char *calc_workspace(
   *total_elements = 1;
   size_t i;
   for (i = 0; i < ndim; i++) {
-    if (dims [i] <= 0) goto Dimension_Error;
-    *total_elements *= dims [i];
+    if (dims[i] <= 0) goto Dimension_Error;
+    *total_elements *= dims[i];
   }
   /* determine maximum number of factors and permutations */
   /*
@@ -224,8 +224,8 @@ char *calc_workspace(
   if (dims != NULL) {
     size_t i;
     for (*work_count = *perms_count = 1, i = 0; i < ndim; i++) {
-      if (dims [i] > *work_count) *work_count = dims [i];
-      if (dims [i] > *perms_count) *perms_count = dims [i];
+      if (dims[i] > *work_count) *work_count = dims[i];
+      if (dims[i] > *perms_count) *perms_count = dims[i];
     }
   } else {
     *work_count = *perms_count = *total_elements;
@@ -347,8 +347,8 @@ factorise(
  */
 static char *
 FFTRADIX(
-  REAL Re [],
-  REAL Im [],
+  REAL Re[],
+  REAL Im[],
   size_t total_elements,
   size_t dim_length,
   size_t next_dim_stride,
@@ -623,15 +623,15 @@ FFTRADIX(
             s1 = sin (s1);
             if (cached_radix > work_count)
               FFTRADIX_RETURN("exceeded number of factors");
-            Cos [cached_radix - 1] = 1.0;
-            Sin [cached_radix - 1] = 0.0;
+            Cos[cached_radix - 1] = 1.0;
+            Sin[cached_radix - 1] = 0.0;
             size_t j = 0;
             do {
-              Cos [j] = Cos [k - 1] * c1 + Sin [k - 1] * s1;
-              Sin [j] = Cos [k - 1] * s1 - Sin [k - 1] * c1;
+              Cos[j] = Cos[k - 1] * c1 + Sin[k - 1] * s1;
+              Sin[j] = Cos[k - 1] * s1 - Sin[k - 1] * c1;
               k--;
-              Cos [k - 1] = Cos [j];
-              Sin [k - 1] = -Sin [j];
+              Cos[k - 1] = Cos[j];
+              Sin[k - 1] = -Sin[j];
               j++;
             } while (j < k-1);
           }
@@ -644,9 +644,9 @@ FFTRADIX(
               k1 += stage_stride;
               do {
                 k2 -= stage_stride;
-                Tmp [j] = Re_Data (k1) + Re_Data (k2) + I*(Im_Data (k1) + Im_Data (k2));
-                K += Tmp [j++];
-                Tmp [j++] = Re_Data (k1) + I*(Im_Data (k1)) - (Re_Data (k2) + I*(Im_Data (k2)));
+                Tmp[j] = Re_Data (k1) + Re_Data (k2) + I*(Im_Data (k1) + Im_Data (k2));
+                K += Tmp[j++];
+                Tmp[j++] = Re_Data (k1) + I*(Im_Data (k1)) - (Re_Data (k2) + I*(Im_Data (k2)));
                 k1 += stage_stride;
               } while (k1 < k2);
               Re_Data (kk) = creal(K);
@@ -662,9 +662,9 @@ FFTRADIX(
                 K = a;
                 size_t k = 0;
                 do {
-                  K += Tmp [k] * Cos [jj];
+                  K += Tmp[k] * Cos[jj];
                   k++;
-                  cplx_j += Tmp [k] * Sin [jj];
+                  cplx_j += Tmp[k] * Sin[jj];
                   k++;
                   jj += j+1;
                   if (jj > cached_radix-1)
@@ -870,7 +870,7 @@ Permute_Single:
         ptrdiff_t k1 = kk + stage_stride;
         ptrdiff_t k2 = 0;
         do {
-          Tmp [k2] = Re_Data (k1) + I*(Im_Data (k1));
+          Tmp[k2] = Re_Data (k1) + I*(Im_Data (k1));
           k2++;
           k1 -= inc;
         } while (k1 != kk);
@@ -891,8 +891,8 @@ Permute_Single:
         k1 = kk + stage_stride;
         k2 = 0;
         do {
-          Re_Data (k1) = creal(Tmp [k2]);
-          Im_Data (k1) = cimag(Tmp [k2]);
+          Re_Data (k1) = creal(Tmp[k2]);
+          Im_Data (k1) = cimag(Tmp[k2]);
           k2++;
           k1 -= inc;
         } while (k1 != kk);
@@ -906,28 +906,48 @@ Permute_Single:
 char *
 FFTN FFTN_ARGS(REAL)
 {
+#define FFTN_MALLOC(t, p, n) \
+  t *p = malloc(sizeof(t) * n);
+#define FFTN_RETURN(ret) \
+  do { \
+    free(factors_cumucounts); \
+    free(factors_counts); \
+    free(squarefactors_counts); \
+    free(factors); \
+    return ret; \
+  } while (0)
   size_t total_elements, work_count, perms_count;
   char *ret = calc_workspace(ndim, dims, &total_elements, &work_count, &perms_count);
   if (ret)
     return ret;
-  int nsquarefactors, factors_count;
-  ptrdiff_t factors[FFT_NFACTOR];
-  /* loop over the dimensions: */
+  FFTN_MALLOC(size_t, factors_cumucounts, ndim);
+  FFTN_MALLOC(int, factors_counts, ndim);
+  FFTN_MALLOC(int, squarefactors_counts, ndim);
+  FFTN_MALLOC(ptrdiff_t, factors, FFT_NFACTOR);
+  if (!factors_cumucounts || !factors_counts || !squarefactors_counts || !factors)
+    FFTN_RETURN("allocation error");
   size_t next_dim_stride = 1;
   size_t i;
   for (i = 0; i < ndim; i++) {
-    ret = factorise(dims[i], &factors_count, &nsquarefactors, factors, FFT_NFACTOR, NULL, NULL);
+    ptrdiff_t this_offset = i ? factors_cumucounts[i-1] : 0;
+    ret = factorise(dims[i], &factors_counts[i], &squarefactors_counts[i], factors + this_offset, FFT_NFACTOR, NULL, NULL);
     if (ret)
-      return ret;
-    next_dim_stride *= dims [i];
+      FFTN_RETURN(ret);
+    factors_cumucounts[i] = factors_counts[i] + (i ? factors_cumucounts[i-1] : 0);
+    factors = realloc(factors, sizeof(ptrdiff_t) * (factors_cumucounts[i] + FFT_NFACTOR));
+    if (!factors)
+      FFTN_RETURN("allocation error");
+  }
+  for (i = 0; i < ndim; i++) {
+    ptrdiff_t this_offset = i ? factors_cumucounts[i-1] : 0;
+    next_dim_stride *= dims[i];
     ret = FFTRADIX(Re, Im, total_elements, dims[i],
       next_dim_stride, iSign,
-      factors, factors_count, work_count, nsquarefactors,
+      factors + this_offset, factors_counts[i], work_count, squarefactors_counts[i],
       perms_count);
     if (ret)
-      return ret;
+      FFTN_RETURN(ret);
   }
-
   /* Divide through by the normalizing constant: */
   if (scaling && scaling != 1.0) {
     size_t i;
@@ -940,7 +960,8 @@ FFTN FFTN_ARGS(REAL)
       Im_Data (i) *= scaling;
     }
   }
-  return NULL;
+  FFTN_RETURN(NULL);
+#undef FFTN_RETURN
+#undef FFTN_MALLOC
 }
 #endif	/* _FFTN_C */
-/*----------------------- end-of-file (C source) -----------------------*/
