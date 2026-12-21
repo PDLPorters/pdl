@@ -249,7 +249,111 @@ sub PDL::ifft {
 EOF
 );
 
-pp_add_exported('',"fftnd ifftnd fftconvolve realfft realifft kernctr");
+pp_def('fftnd',
+  Pars => '[io]real(); [io]imag();',
+  GenericTypes => $F,
+  %header_inc,
+  NoPthread => 1,
+  HaveBroadcasting => 0,
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
+    pdl *r = $PDL(real);
+    char *ret = fftn$TFDE(f,,l)(r->ndims, r->dims, $P(real), $P(imag), -1, 1.);
+    if (ret) $CROAK("%s", ret);
+EOF
+  Doc=><<'EOF',
+=for ref
+
+N-dimensional FFT over all pdl dims of input (inplace)
+
+=for example
+
+	fftnd($real,$imag);
+EOF
+  PMCode => pp_line_numbers(__LINE__,<<'EOF'),
+sub PDL::fftnd {
+  my ($r,$i) = @_;
+  barf "Must have real and imaginary parts or complex for fftnd"
+    if $r->type->real and @_ != 2;
+  if (!$r->type->real) {
+      $i=$r->im;
+      $r=$r->re;
+  }
+  my @rdims = $r->dims;
+  my @idims = $i->dims;
+  barf "Dimensions of real and imag must be the same for fft"
+    if @rdims != @idims;
+  for (0..$#rdims) {
+    barf "Dimension $_ of real($rdims[$_]) and imag($idims[$_]) must be the same for fftnd"
+      if $rdims[$_] !=$idims[$_];
+  }
+  todecimal($r);
+  todecimal($i);
+  # need the copy in case $r and $i point to same memory
+  $i = $i->copy;
+  PDL::_fftnd_int($r,$i);
+  if (!$_[0]->type->real) {
+      $_[0]= czip($r, $i);
+  } else {
+      $_[0] = $r; $_[1] = $i;
+  }
+  undef;
+}
+EOF
+);
+
+pp_def('ifftnd',
+  Pars => '[io]real(); [io]imag();',
+  GenericTypes => $F,
+  %header_inc,
+  NoPthread => 1,
+  HaveBroadcasting => 0,
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
+    pdl *r = $PDL(real);
+    char *ret = fftn$TFDE(f,,l)(r->ndims, r->dims, $P(real), $P(imag), 1, -1.);
+    if (ret) $CROAK("%s", ret);
+EOF
+  Doc=><<'EOF',
+=for ref
+
+N-dimensional inverse FFT over all pdl dims of input (inplace)
+
+=for example
+
+	ifftnd($real,$imag);
+EOF
+  PMCode => pp_line_numbers(__LINE__,<<'EOF'),
+sub PDL::ifftnd {
+  my ($r,$i) = @_;
+  barf "Must have real and imaginary parts or complex for fftnd"
+    if $r->type->real and @_ != 2;
+  if (!$r->type->real) {
+      $i=$r->im;
+      $r=$r->re;
+  }
+  my @rdims = $r->dims;
+  my @idims = $i->dims;
+  barf "Dimensions of real and imag must be the same for fft"
+    if @rdims != @idims;
+  for (0..$#rdims) {
+    barf "Dimension $_ of real($rdims[$_]) and imag($idims[$_]) must be the same for fftnd"
+      if $rdims[$_] !=$idims[$_];
+  }
+  todecimal($r);
+  todecimal($i);
+  # need the copy in case $r and $i point to same memory
+  $i = $i->copy;
+  PDL::_ifftnd_int($r,$i);
+  if (!$_[0]->type->real) {
+      $_[0]= czip($r, $i);
+  } else {
+      $_[0] = $r; $_[1] = $i;
+  }
+  undef;
+}
+EOF
+);
+
+pp_add_exported('',"fftconvolve realfft realifft kernctr");
 
 pp_addpm(<<'EOD');
 use Carp;
@@ -290,7 +394,7 @@ sub PDL::realfft {
 # FIX: could eliminate $y
     my ($y) = 0*$x;
     fft($x,$y);
-    my ($n) = int((($x->dims)[0]-1)/2);
+    my $n = int((($x->dims)[0]-1)/2);
     $x->slice("-$n:-1") .= $y->slice("1:$n");
     undef;
 }
@@ -314,101 +418,15 @@ sub PDL::realifft {
     barf("Usage: realifft(xfm(*)") if $#_ != 0;
     my ($x) = @_;
     todecimal($x);
-    my ($n) = int((($x->dims)[0]-1)/2); my($t);
+    my $n = int((($x->dims)[0]-1)/2);
 # FIX: could eliminate $y
     my ($y) = 0*$x;
-    ($t=$y->slice("1:$n")) .= $x->slice("-$n:-1");
-    ($t=$x->slice("-$n:-1")) .= $x->slice("$n:1");
-    ($t=$y->slice("-$n:-1")) .= -$y->slice("$n:1");
+    $y->slice("1:$n") .= $x->slice("-$n:-1");
+    $x->slice("-$n:-1") .= $x->slice("$n:1");
+    $y->slice("-$n:-1") .= -$y->slice("$n:1");
     ifft($x,$y);
 # Sanity check -- shouldn't happen
     carp "Bad inverse transform in realifft" if max(abs($y)) > 1e-6*max(abs($x));
-    undef;
-}
-
-=head2 fftnd()
-
-=for ref
-
-N-dimensional FFT over all pdl dims of input (inplace) 
-
-=for example
-
-	fftnd($real,$imag);
-
-=cut
-
-*fftnd = \&PDL::fftnd;
-
-sub PDL::fftnd {
-    my ($r,$i) = @_;
-    barf "Must have real and imaginary parts or complex for fftnd"
-      if $r->type->real and @_ != 2;
-    if (!$r->type->real) {
-	$i=$r->im;
-	$r=$r->re;
-    }
-    my ($n) = $r->getndims;
-    barf "Dimensions of real and imag must be the same for fft"
-        if ($n != $i->getndims);
-    $n--;
-    todecimal($r);
-    todecimal($i);
-    # need the copy in case $r and $i point to same memory
-    $i = $i->copy;
-    foreach (0..$n) {
-      fft($r,$i);
-      $r = $r->mv(0,$n) if 0 != $n;
-      $i = $i->mv(0,$n) if 0 != $n;
-    }
-    if (!$_[0]->type->real) {
-	$_[0]= czip($r, $i);
-    } else {
-	$_[0] = $r; $_[1] = $i;
-    }
-    undef;
-}
-
-=head2 ifftnd()
-
-=for ref
-
-N-dimensional inverse FFT over all pdl dims of input (inplace) 
-
-=for example
-
-	ifftnd($real,$imag);
-
-=cut
-
-*ifftnd = \&PDL::ifftnd;
-
-sub PDL::ifftnd {
-    my ($r,$i) = @_;
-    barf "Must have real and imaginary parts or complex for ifftnd"
-      if $r->type->real and @_ != 2;
-    if (!$r->type->real) {
-	$i=$r->im;
-	$r=$r->re;
-    }
-    my ($n) = $r->getndims;
-    barf "Dimensions of real and imag must be the same for ifft"
-        if ($n != $i->getndims);
-    todecimal($r);
-    todecimal($i);
-    # need the copy in case $r and $i point to same memory
-    $i = $i->copy;
-    $n--;
-    foreach (0..$n) {
-      ifft($r,$i);
-      $r = $r->mv(0,$n) if 0 != $n;
-      $i = $i->mv(0,$n) if 0 != $n;
-    }
-    if (!$_[0]->type->real) {
-	$_[0]= czip($r, $i);
-    } else {
-	$_[0] = $r; $_[1] = $i;
-    }
     undef;
 }
 
@@ -426,14 +444,14 @@ N-dimensional convolution with periodic boundaries (FFT method)
 fftconvolve works inplace, and returns an error array in kernel as an
 accuracy check -- all the values in it should be negligible.
 
-See also L<PDL::ImageND::convolveND|PDL::ImageND/convolveND>, which 
+See also L<PDL::ImageND::convolveND|PDL::ImageND/convolveND>, which
 performs speed-optimized convolution with a variety of boundary conditions.
 
 The sizes of the image and the kernel must be the same.
 L<kernctr|PDL::ImageND/kernctr> centres a small kernel to emulate the
 behaviour of the direct convolution routines.
 
-The speed cross-over between using straight convolution 
+The speed cross-over between using straight convolution
 (L<PDL::Image2D::conv2d()|PDL::Image2D/conv2d>) and
 these fft routines is for kernel sizes roughly 7x7.
 
