@@ -92,7 +92,7 @@ extern "C" {
 #endif
 #define FFTN_ARGS(real) \
    (size_t ndim, \
-    const size_t dims [], \
+    const ptrdiff_t dims [], \
     real Re [], \
     real Im [], \
     int iSign, \

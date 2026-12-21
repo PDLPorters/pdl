@@ -198,35 +198,23 @@
 #define Im_Data(i)	Im[i]
 
 char *calc_workspace(
-  size_t *ndim, const size_t dims [], size_t *total_elements,
+  size_t ndim, const ptrdiff_t dims [], size_t *total_elements,
   size_t *work_count, size_t *perms_count
 )
 {
+  if (!ndim)
+    return "must supply non-zero ndims";
+  if (!dims)
+    return "must supply non-NULL dims";
   /*
    * tally the number of elements in the data array
    * and determine the number of dimensions
    */
   *total_elements = 1;
-  if (*ndim) {
-    if (dims != NULL) {
-      size_t i;
-      /* number of dimensions was specified */
-      for (i = 0; i < *ndim; i++) {
-        if (dims [i] <= 0) goto Dimension_Error;
-        *total_elements *= dims [i];
-      }
-    } else
-      *total_elements *= *ndim;
-  } else {
-    size_t i;
-    /* determine # of dimensions from zero-terminated list */
-    if (dims == NULL) goto Dimension_Error;
-    for (*ndim = i = 0; dims [i]; i++) {
-      if (dims [i] <= 0)
-        goto Dimension_Error;
-      *total_elements *= dims [i];
-      *ndim += 1;
-    }
+  size_t i;
+  for (i = 0; i < ndim; i++) {
+    if (dims [i] <= 0) goto Dimension_Error;
+    *total_elements *= dims [i];
   }
   /* determine maximum number of factors and permutations */
   /*
@@ -235,7 +223,7 @@ char *calc_workspace(
    */
   if (dims != NULL) {
     size_t i;
-    for (*work_count = *perms_count = 1, i = 0; i < *ndim; i++) {
+    for (*work_count = *perms_count = 1, i = 0; i < ndim; i++) {
       if (dims [i] > *work_count) *work_count = dims [i];
       if (dims [i] > *perms_count) *perms_count = dims [i];
     }
@@ -922,33 +910,21 @@ char *
 FFTN FFTN_ARGS(REAL)
 {
   size_t total_elements, work_count, perms_count;
-  char *ret = calc_workspace(&ndim, dims, &total_elements, &work_count, &perms_count);
+  char *ret = calc_workspace(ndim, dims, &total_elements, &work_count, &perms_count);
   if (ret)
     return ret;
   int nsquarefactors, factors_count;
   ptrdiff_t factors[FFT_NFACTOR];
   /* loop over the dimensions: */
-  if (dims != NULL) {
-    size_t next_dim_stride = 1;
-    size_t i;
-    for (i = 0; i < ndim; i++) {
-      ret = factorise(dims[i], &factors_count, &nsquarefactors, factors, FFT_NFACTOR, NULL, NULL);
-      if (ret)
-        return ret;
-      next_dim_stride *= dims [i];
-      ret = FFTRADIX(Re, Im, total_elements, dims[i],
-        next_dim_stride, iSign,
-        factors, factors_count, work_count, nsquarefactors,
-        perms_count);
-      if (ret)
-        return ret;
-    }
-  } else {
-    ret = factorise(total_elements, &factors_count, &nsquarefactors, factors, FFT_NFACTOR, NULL, NULL);
+  size_t next_dim_stride = 1;
+  size_t i;
+  for (i = 0; i < ndim; i++) {
+    ret = factorise(dims[i], &factors_count, &nsquarefactors, factors, FFT_NFACTOR, NULL, NULL);
     if (ret)
       return ret;
-    ret = FFTRADIX(Re, Im, total_elements, total_elements,
-      total_elements, iSign,
+    next_dim_stride *= dims [i];
+    ret = FFTRADIX(Re, Im, total_elements, dims[i],
+      next_dim_stride, iSign,
       factors, factors_count, work_count, nsquarefactors,
       perms_count);
     if (ret)
