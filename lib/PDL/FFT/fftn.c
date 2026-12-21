@@ -52,8 +52,8 @@
  *
  * ----------------------------------------------------------------------*
  * int fftradix (REAL Re[], REAL Im[], size_t total_elements, size_t dim_length,
- *		 size_t next_dim_stride, int iSign, int factors_count,
- *		 size_t perms_count);
+ *   size_t next_dim_stride, int iSign, ptrdiff_t factors[], int factors_count,
+ *   int work_count, int nsquarefactors, size_t perms_count);
  *
  * Re and Im hold the real and imaginary components of the data, and
  * return the resulting real and imaginary Fourier coefficients.
@@ -197,9 +197,9 @@
 #define Re_Data(i)	Re[i]
 #define Im_Data(i)	Im[i]
 
-char *calc_factor_perms(
+char *calc_workspace(
   size_t *ndim, const size_t dims [], size_t *total_elements,
-  int *factors_count, size_t *perms_count
+  int *work_count, size_t *perms_count
 )
 {
   /*
@@ -235,12 +235,12 @@ char *calc_factor_perms(
    */
   if (dims != NULL) {
     int i;
-    for (*factors_count = *perms_count = 1, i = 0; i < *ndim; i++) {
-      if (dims [i] > *factors_count) *factors_count = dims [i];
+    for (*work_count = *perms_count = 1, i = 0; i < *ndim; i++) {
+      if (dims [i] > *work_count) *work_count = dims [i];
       if (dims [i] > *perms_count) *perms_count = dims [i];
     }
   } else {
-    *factors_count = *perms_count = *total_elements;
+    *work_count = *perms_count = *total_elements;
   }
   return NULL;
   Dimension_Error:
@@ -366,8 +366,8 @@ FFTRADIX(
   size_t next_dim_stride,
   int iSign,
   ptrdiff_t factors[],
-  int nFactor,
   int factors_count,
+  int work_count,
   int nsquarefactors,
   size_t perms_count)
 {
@@ -388,9 +388,9 @@ FFTRADIX(
 #define FFTRADIX_MALLOC(t, p, n) \
   t *p = malloc(sizeof(t) * n);
 #endif
-  FFTRADIX_MALLOC(CPLXFIX, Tmp, factors_count); /* temp space for complex data */
-  FFTRADIX_MALLOC(REALFIX, Cos, factors_count); /* Cosine values */
-  FFTRADIX_MALLOC(REALFIX, Sin, factors_count); /* Sine values */
+  FFTRADIX_MALLOC(CPLXFIX, Tmp, work_count); /* temp space for complex data */
+  FFTRADIX_MALLOC(REALFIX, Cos, work_count); /* Cosine values */
+  FFTRADIX_MALLOC(REALFIX, Sin, work_count); /* Sine values */
   FFTRADIX_MALLOC(int, perms, perms_count);
 #undef FFTRADIX_MALLOC
   if (!Tmp || !Cos || !Sin || !perms) FFTRADIX_RETURN("insufficient memory");
@@ -633,7 +633,7 @@ FFTRADIX(
             REALFIX s1 = pi2 / (REALFIX) cached_radix;
             REALFIX c1 = cos (s1);
             s1 = sin (s1);
-            if (cached_radix > factors_count)
+            if (cached_radix > work_count)
               FFTRADIX_RETURN("exceeded number of factors");
             Cos [cached_radix - 1] = 1.0;
             Sin [cached_radix - 1] = 0.0;
@@ -698,7 +698,7 @@ FFTRADIX(
           break;
         }
         /* multiply by rotation factor (except for factors of 2 and 4) */
-        if (i_factor == nFactor-1)
+        if (i_factor == factors_count-1)
           goto Permute_Results;	/* exit infinite loop */
         kk = dim_stride;
         do {
@@ -743,7 +743,7 @@ Permute_Results:
     int k3;
     {
       int k = nsquarefactors << 1;
-      if (k >= nFactor)
+      if (k >= factors_count)
         k--;
       perms[k+1] = dim_stride;
       int j = 0;
@@ -815,12 +815,12 @@ Permute_Single:
     dim_stride = k3;
   }
 
-  if ((nsquarefactors << 1) + 1 >= nFactor)
+  if ((nsquarefactors << 1) + 1 >= factors_count)
     FFTRADIX_RETURN(NULL);
   int ispan = perms[nsquarefactors];
 
   /* permutation for square-free factors of n */
-  int j = nFactor - nsquarefactors;
+  int j = factors_count - nsquarefactors;
   factors[j] = 1;
   do {
     factors[j - 1] *= factors[j];
@@ -866,7 +866,7 @@ Permute_Single:
     }
   }
 
-  factors_count *= inc;
+  work_count *= inc;
 
   /* reorder a and b, following the permutation cycles */
   while (end_offset >= ispan) {
@@ -877,7 +877,7 @@ Permute_Single:
       while (perms[--j] < 0);
       jj = dim_stride;
       do {
-        stage_stride = jj < factors_count ? jj : factors_count;
+        stage_stride = jj < work_count ? jj : work_count;
 
         jj -= stage_stride;
         int k = perms[j];
@@ -922,35 +922,35 @@ char *
 FFTN FFTN_ARGS(REAL)
 {
   size_t total_elements, perms_count;
-  int factors_count;
-  char *ret = calc_factor_perms(&ndim, dims, &total_elements, &factors_count, &perms_count);
+  int work_count;
+  char *ret = calc_workspace(&ndim, dims, &total_elements, &work_count, &perms_count);
   if (ret)
     return ret;
-  int nsquarefactors, nFactor;
+  int nsquarefactors, factors_count;
   ptrdiff_t factors[FFT_NFACTOR];
   /* loop over the dimensions: */
   if (dims != NULL) {
     size_t next_dim_stride = 1;
     int i;
     for (i = 0; i < ndim; i++) {
-      ret = factorise(dims[i], &nFactor, &nsquarefactors, factors, FFT_NFACTOR, NULL, NULL);
+      ret = factorise(dims[i], &factors_count, &nsquarefactors, factors, FFT_NFACTOR, NULL, NULL);
       if (ret)
         return ret;
       next_dim_stride *= dims [i];
       ret = FFTRADIX(Re, Im, total_elements, dims[i],
         next_dim_stride, iSign,
-        factors, nFactor, factors_count, nsquarefactors,
+        factors, factors_count, work_count, nsquarefactors,
         perms_count);
       if (ret)
         return ret;
     }
   } else {
-    ret = factorise(total_elements, &nFactor, &nsquarefactors, factors, FFT_NFACTOR, NULL, NULL);
+    ret = factorise(total_elements, &factors_count, &nsquarefactors, factors, FFT_NFACTOR, NULL, NULL);
     if (ret)
       return ret;
     ret = FFTRADIX(Re, Im, total_elements, total_elements,
       total_elements, iSign,
-      factors, nFactor, factors_count, nsquarefactors,
+      factors, factors_count, work_count, nsquarefactors,
       perms_count);
     if (ret)
       return ret;
