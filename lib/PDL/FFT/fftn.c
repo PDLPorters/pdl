@@ -808,12 +808,9 @@ Permute_Single:
   ptrdiff_t ispan = perms[nsquarefactors];
 
   /* permutation for square-free factors of n */
-  int j = factors_count - nsquarefactors;
-  factors[j] = 1;
-  do {
+  int mid_end = factors_count - nsquarefactors, j;
+  for (j = mid_end - 1; j > nsquarefactors; j--)
     factors[j - 1] *= factors[j];
-    j--;
-  } while (j != nsquarefactors);
   max_index = factors[nsquarefactors] - 1;
   nsquarefactors++;
   if (max_index > perms_count)
@@ -828,7 +825,7 @@ Permute_Single:
     while (jj >= k2) {
       jj -= k2;
       k2 = kk;
-      kk = factors[k++];
+      kk = (k < mid_end) ? factors[k++] : 1;
       jj += kk;
     }
     perms[j] = jj;
