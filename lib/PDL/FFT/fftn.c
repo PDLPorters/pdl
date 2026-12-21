@@ -51,9 +51,9 @@
  *	fftradix / fftradixf
  *
  * ----------------------------------------------------------------------*
- * int fftradix (REAL Re[], REAL Im[], size_t total_elements, size_t dim_length,
+ * char *fftradix (REAL Re[], REAL Im[], size_t total_elements, size_t dim_length,
  *   size_t next_dim_stride, int iSign, ptrdiff_t factors[], int factors_count,
- *   int work_count, int nsquarefactors, size_t perms_count);
+ *   size_t work_count, int nsquarefactors, size_t perms_count);
  *
  * Re and Im hold the real and imaginary components of the data, and
  * return the resulting real and imaginary Fourier coefficients.
@@ -199,7 +199,7 @@
 
 char *calc_workspace(
   size_t *ndim, const size_t dims [], size_t *total_elements,
-  int *work_count, size_t *perms_count
+  size_t *work_count, size_t *perms_count
 )
 {
   /*
@@ -209,7 +209,7 @@ char *calc_workspace(
   *total_elements = 1;
   if (*ndim) {
     if (dims != NULL) {
-      int i;
+      size_t i;
       /* number of dimensions was specified */
       for (i = 0; i < *ndim; i++) {
         if (dims [i] <= 0) goto Dimension_Error;
@@ -218,7 +218,7 @@ char *calc_workspace(
     } else
       *total_elements *= *ndim;
   } else {
-    int i;
+    size_t i;
     /* determine # of dimensions from zero-terminated list */
     if (dims == NULL) goto Dimension_Error;
     for (*ndim = i = 0; dims [i]; i++) {
@@ -234,7 +234,7 @@ char *calc_workspace(
    * worry about excess allocation.  May be someone else will do it?
    */
   if (dims != NULL) {
-    int i;
+    size_t i;
     for (*work_count = *perms_count = 1, i = 0; i < *ndim; i++) {
       if (dims [i] > *work_count) *work_count = dims [i];
       if (dims [i] > *perms_count) *perms_count = dims [i];
@@ -367,7 +367,7 @@ FFTRADIX(
   int iSign,
   ptrdiff_t factors[],
   int factors_count,
-  int work_count,
+  size_t work_count,
   int nsquarefactors,
   size_t perms_count)
 {
@@ -391,7 +391,7 @@ FFTRADIX(
   FFTRADIX_MALLOC(CPLXFIX, Tmp, work_count); /* temp space for complex data */
   FFTRADIX_MALLOC(REALFIX, Cos, work_count); /* Cosine values */
   FFTRADIX_MALLOC(REALFIX, Sin, work_count); /* Sine values */
-  FFTRADIX_MALLOC(int, perms, perms_count);
+  FFTRADIX_MALLOC(ptrdiff_t, perms, perms_count);
 #undef FFTRADIX_MALLOC
   if (!Tmp || !Cos || !Sin || !perms) FFTRADIX_RETURN("insufficient memory");
 
@@ -405,7 +405,7 @@ FFTRADIX(
   /*
    * Function Body
    */
-  int inc = iSign;
+  size_t inc = iSign;
   if (iSign < 0) {
 #ifndef FFT_RADIX4
     s60 = -s60;
@@ -416,33 +416,33 @@ FFTRADIX(
   }
 
   /* adjust for strange increments */
-  int end_offset = inc * total_elements;
-  int next_dim_offset = inc * next_dim_stride;
-  int stage_stride = next_dim_offset;
+  size_t end_offset = inc * total_elements;
+  size_t next_dim_offset = inc * next_dim_stride;
+  size_t stage_stride = next_dim_offset;
 
-  int max_index = end_offset - inc;
-  int dim_stride = next_dim_offset / dim_length;
+  size_t max_index = end_offset - inc;
+  size_t dim_stride = next_dim_offset / dim_length;
   REALFIX radf = pi2 * (REALFIX) dim_stride;
   pi2 *= 2.0;			/* use 2 PI from here on */
 
   int i_factor = 0;
-  int cached_radix = 0;
+  size_t cached_radix = 0;
   /* compute fourier transform */
   for (;; i_factor++) {
     REALFIX sd = radf / (REALFIX) stage_stride;
     REALFIX cd = sin (sd);
     cd = 2.0 * cd * cd;
     sd = sin (sd + sd);
-    int kk = 0;
+    size_t kk = 0;
 
     switch (factors[i_factor]) {
       case 2:
         /* transform for factor of 2 (including rotation factor) */
         stage_stride /= 2;
-        int k1 = stage_stride;
+        size_t k1 = stage_stride;
         do {
           do {
-            int k2 = kk + stage_stride;
+            size_t k2 = kk + stage_stride;
             REALFIX atmp = Re_Data (k2);
             REALFIX btmp = Im_Data (k2);
             Re_Data (k2) = Re_Data (kk) - atmp;
@@ -456,7 +456,7 @@ FFTRADIX(
         if (kk > stage_stride-1)
           goto Permute_Results;	/* exit infinite loop */
         do {
-          int k2;
+          size_t k2;
           REALFIX c1 = 1.0 - cd;
           REALFIX s1 = sd;
           do {
@@ -488,7 +488,7 @@ FFTRADIX(
         break;
 
       case 4: {		/* transform for factor of 4 */
-        int ispan = stage_stride;
+        size_t ispan = stage_stride;
         stage_stride /= 4;
 
         do {
@@ -497,9 +497,9 @@ FFTRADIX(
           REALFIX c2 = 0.0, c3 = 0.0, s2 = 0.0, s3 = 0.0;
           do {
             do {
-              int k1 = kk + stage_stride;
-              int k2 = k1 + stage_stride;
-              int k3 = k2 + stage_stride;
+              size_t k1 = kk + stage_stride;
+              size_t k2 = k1 + stage_stride;
+              size_t k3 = k2 + stage_stride;
               CPLXFIX kp = Re_Data (kk) + Re_Data (k2) + I*(Im_Data (kk) + Im_Data (k2));
               CPLXFIX km = Re_Data (kk) - Re_Data (k2) + I*(Im_Data (kk) - Im_Data (k2));
               CPLXFIX jp = Re_Data (k1) + Re_Data (k3) + I*(Im_Data (k1) + Im_Data (k3));
@@ -558,16 +558,16 @@ FFTRADIX(
         FFTRADIX_RETURN("compiled for radix 2/4 only");
         break;
  #else	/* FFT_RADIX4 */
-        int ispan = stage_stride;
-        int k = factors[i_factor];
+        size_t ispan = stage_stride;
+        size_t k = factors[i_factor];
         stage_stride /= factors[i_factor];
 
         switch (factors[i_factor]) {
           case 3:	/* transform for factor of 3 (optional code) */
             do {
               do {
-                int k1 = kk + stage_stride;
-                int k2 = k1 + stage_stride;
+                size_t k1 = kk + stage_stride;
+                size_t k2 = k1 + stage_stride;
                 CPLXFIX tmp = Re_Data (kk) + I*(Im_Data (kk));
                 CPLXFIX j = Re_Data (k1) + Re_Data (k2) + I*(Im_Data (k1) + Im_Data (k2));
                 Re_Data (kk) = creal(tmp) + creal(j);
@@ -591,10 +591,10 @@ FFTRADIX(
             REALFIX s2 = 2.0 * c72 * s72;
             do {
                do {
-                  int k1 = kk + stage_stride;
-                  int k2 = k1 + stage_stride;
-                  int k3 = k2 + stage_stride;
-                  int k4 = k3 + stage_stride;
+                  size_t k1 = kk + stage_stride;
+                  size_t k2 = k1 + stage_stride;
+                  size_t k3 = k2 + stage_stride;
+                  size_t k4 = k3 + stage_stride;
                   CPLXFIX kp = Re_Data (k1) + Re_Data (k4) + I*(Im_Data (k1) + Im_Data (k4));
                   CPLXFIX km = Re_Data (k1) - Re_Data (k4) + I*(Im_Data (k1) - Im_Data (k4));
                   CPLXFIX jp = Re_Data (k2) + Re_Data (k3) + I*(Im_Data (k2) + Im_Data (k3));
@@ -637,7 +637,7 @@ FFTRADIX(
               FFTRADIX_RETURN("exceeded number of factors");
             Cos [cached_radix - 1] = 1.0;
             Sin [cached_radix - 1] = 0.0;
-            int j = 0;
+            size_t j = 0;
             do {
               Cos [j] = Cos [k - 1] * c1 + Sin [k - 1] * s1;
               Sin [j] = Cos [k - 1] * s1 - Sin [k - 1] * c1;
@@ -650,9 +650,9 @@ FFTRADIX(
           do {
             do {
               CPLXFIX K = Re_Data (kk) + I*(Im_Data (kk)), a = K;
-              int k1 = kk;
-              int k2 = kk + ispan;
-              int j = 0;
+              size_t k1 = kk;
+              size_t k2 = kk + ispan;
+              size_t j = 0;
               k1 += stage_stride;
               do {
                 k2 -= stage_stride;
@@ -670,9 +670,9 @@ FFTRADIX(
                 CPLXFIX cplx_j = 0.0;
                 k1 += stage_stride;
                 k2 -= stage_stride;
-                int jj = j;
+                size_t jj = j;
                 K = a;
-                int k = 0;
+                size_t k = 0;
                 do {
                   K += Tmp [k] * Cos [jj];
                   k++;
@@ -740,13 +740,13 @@ FFTRADIX(
 Permute_Results:
   perms[0] = next_dim_offset;
   if (nsquarefactors) {
-    int k3;
+    size_t k3;
     {
       int k = nsquarefactors << 1;
       if (k >= factors_count)
         k--;
       perms[k+1] = dim_stride;
-      int j = 0;
+      size_t j = 0;
       do {
         perms[j+1] = perms[j] / factors[j];
         perms[k] = perms[k+1] * factors[j];
@@ -756,14 +756,14 @@ Permute_Results:
       k3 = perms[k+1];
     }
     stage_stride = perms[1];
-    int kk = dim_stride;
-    int k2 = stage_stride;
+    size_t kk = dim_stride;
+    size_t k2 = stage_stride;
     if (dim_length != total_elements) {
       /* permutation for multivariate transform */
       Permute_Multi:
       do {
         do {
-          int k = kk + dim_stride;
+          size_t k = kk + dim_stride;
           do {
             REAL_SWAP(Re_Data(kk), Re_Data(k2));
             REAL_SWAP(Im_Data(kk), Im_Data(k2));
@@ -777,7 +777,7 @@ Permute_Results:
         kk -= end_offset - dim_stride;
       } while (k2 < next_dim_offset);
       do {
-        int j = 0;
+        size_t j = 0;
         do {
           k2 -= perms[j++];
           k2 += perms[j+1];
@@ -799,7 +799,7 @@ Permute_Single:
         k2 += stage_stride;
       } while (k2 < next_dim_offset);
       do {
-        int j = 0;
+        size_t j = 0;
         do {
           k2 -= perms[j++];
           k2 += perms[j+1];
@@ -817,7 +817,7 @@ Permute_Single:
 
   if ((nsquarefactors << 1) + 1 >= factors_count)
     FFTRADIX_RETURN(NULL);
-  int ispan = perms[nsquarefactors];
+  ptrdiff_t ispan = perms[nsquarefactors];
 
   /* permutation for square-free factors of n */
   int j = factors_count - nsquarefactors;
@@ -831,11 +831,11 @@ Permute_Single:
   if (max_index > perms_count)
     FFTRADIX_RETURN("exceeded number of permutations");
 
-  int jj = 0;
+  size_t jj = 0;
   for (j = 0; j < max_index; j++) {
     int k = nsquarefactors + 1;
-    int k2 = factors[nsquarefactors - 1];
-    int kk = factors[k - 1];
+    size_t k2 = factors[nsquarefactors - 1];
+    size_t kk = factors[k - 1];
     jj += kk;
     while (jj >= k2) {
       jj -= k2;
@@ -846,15 +846,15 @@ Permute_Single:
     perms[j] = jj;
   }
   /* determine the permutation cycles of length greater than 1 */
-  int k3;
+  size_t k3;
   for (j = 0;;) {
-    int kk;
+    ptrdiff_t kk;
     do {
       kk = perms[j++];
     } while (kk < 0);
     if (kk != j) {
       do {
-        int k = kk-1;
+        ptrdiff_t k = kk-1;
         kk = perms[k];
         perms[k] = -kk;
       } while (kk != j);
@@ -872,7 +872,7 @@ Permute_Single:
   while (end_offset >= ispan) {
     end_offset -= ispan;
     j = k3;
-    int ii = end_offset - inc;
+    size_t ii = end_offset - inc;
     do {
       while (perms[--j] < 0);
       jj = dim_stride;
@@ -880,10 +880,10 @@ Permute_Single:
         stage_stride = jj < work_count ? jj : work_count;
 
         jj -= stage_stride;
-        int k = perms[j];
-        int kk = dim_stride * k + ii + jj;
-        int k1 = kk + stage_stride;
-        int k2 = 0;
+        ptrdiff_t k = perms[j];
+        ptrdiff_t kk = dim_stride * k + ii + jj;
+        ptrdiff_t k1 = kk + stage_stride;
+        ptrdiff_t k2 = 0;
         do {
           Tmp [k2] = Re_Data (k1) + I*(Im_Data (k1));
           k2++;
@@ -921,8 +921,7 @@ Permute_Single:
 char *
 FFTN FFTN_ARGS(REAL)
 {
-  size_t total_elements, perms_count;
-  int work_count;
+  size_t total_elements, work_count, perms_count;
   char *ret = calc_workspace(&ndim, dims, &total_elements, &work_count, &perms_count);
   if (ret)
     return ret;
@@ -931,7 +930,7 @@ FFTN FFTN_ARGS(REAL)
   /* loop over the dimensions: */
   if (dims != NULL) {
     size_t next_dim_stride = 1;
-    int i;
+    size_t i;
     for (i = 0; i < ndim; i++) {
       ret = factorise(dims[i], &factors_count, &nsquarefactors, factors, FFT_NFACTOR, NULL, NULL);
       if (ret)
@@ -958,7 +957,7 @@ FFTN FFTN_ARGS(REAL)
 
   /* Divide through by the normalizing constant: */
   if (scaling && scaling != 1.0) {
-    int i;
+    size_t i;
     if (iSign < 0) iSign = -iSign;
     if (scaling < 0.0)
       scaling = (scaling < -1.0) ? sqrt (total_elements) : total_elements;
