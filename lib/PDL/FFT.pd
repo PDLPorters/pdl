@@ -21,12 +21,6 @@ PDL::FFT - FFTs for PDL
 
 =head1 DESCRIPTION
 
-!!!!!!!!!!!!!!!!!!!!!!!!!!WARNING!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-As of PDL-2.006_04, the direction of the FFT/IFFT has been
-reversed to match the usage in the FFTW library and the convention
-in use generally.
-!!!!!!!!!!!!!!!!!!!!!!!!!!WARNING!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-
 FFTs for PDL.  These work for arrays of any dimension, although ones
 with small prime factors are likely to be the quickest.  The forward
 FFT is unnormalized while the inverse FFT is normalized so that the
@@ -288,14 +282,14 @@ the array.
 *realfft = \&PDL::realfft;
 
 sub PDL::realfft {
-    barf("Usage: realfft(real(*)") if $#_ != 0;
+    barf("Usage: realfft(real(*)") if @_ != 1;
     my ($x) = @_;
     todecimal($x);
 # FIX: could eliminate $y
     my ($y) = 0*$x;
     fft($x,$y);
-    my ($n) = int((($x->dims)[0]-1)/2); my($t);
-    ($t=$x->slice("-$n:-1")) .= $y->slice("1:$n");
+    my ($n) = int((($x->dims)[0]-1)/2);
+    $x->slice("-$n:-1") .= $y->slice("1:$n");
     undef;
 }
 
