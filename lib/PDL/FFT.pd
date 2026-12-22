@@ -162,10 +162,6 @@ EOF
 
 Complex 1-D FFT of the "real" and "imag" arrays [inplace]. A single
 cfloat/cdouble/cldouble input ndarray can also be used.
-
-Since PDL 2.0, this routine has had a limit of 11 prime factors in its
-0th dimension. As of 2.107, this limit has been increased to 32,
-and is gracefully caught rather than causing a memory error.
 EOF
   PMCode => pp_line_numbers(__LINE__,<<'EOF'),
 sub PDL::fft {
@@ -212,10 +208,6 @@ EOF
 
 Complex inverse 1-D FFT of the "real" and "imag" arrays [inplace]. A single
 cfloat/cdouble input ndarray can also be used.
-
-Since PDL 2.0, this routine has had a limit of 11 prime factors in its
-0th dimension. As of 2.107, this limit has been increased to 32,
-and is gracefully caught rather than causing a memory error.
 EOF
   PMCode => pp_line_numbers(__LINE__,<<'EOF'),
 sub PDL::ifft {
