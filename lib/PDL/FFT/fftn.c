@@ -416,6 +416,7 @@ FFTRADIX(
   size_t next_dim_offset = inc * next_dim_stride;
   size_t stage_stride = next_dim_offset;
 
+  int unpaired_factors_count = factors_count - (nsquarefactors << 1);
   size_t max_index = end_offset - inc;
   size_t dim_stride = next_dim_offset / dim_length;
   REALFIX radf = pi2 * (REALFIX) dim_stride;
@@ -695,7 +696,8 @@ FFTRADIX(
 /* permute the results to normal order -- done in two stages */
 /* permutation for square factors of n */
 Permute_Results:
-  perms[0] = next_dim_offset;
+  if (nsquarefactors || unpaired_factors_count > 1)
+    perms[0] = next_dim_offset;
   if (nsquarefactors) {
     size_t k3;
     {
@@ -758,7 +760,7 @@ Permute_Single:
     dim_stride = k3;
   }
 
-  if ((nsquarefactors << 1) + 1 >= factors_count)
+  if (unpaired_factors_count < 2)
     FFTRADIX_RETURN(NULL);
   ptrdiff_t ispan = perms[nsquarefactors];
 
