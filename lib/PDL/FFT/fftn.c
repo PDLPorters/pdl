@@ -293,13 +293,13 @@ factorise(
       j = (j + 1) | 1; /* ensure odd */
     } while (j <= dim_length);
   }
-  if (*nsquarefactors) {
-    j = *nsquarefactors;
-    do {
-      MAYBE_PUSH(factor[j-1]);
-      *factors_count += 1; j--;
-    } while (j);
-  }
+  if (factor)
+    for (j = *nsquarefactors; j > 0; j--) {
+      MAYBE_PUSH(factor[j - 1]);
+      *factors_count += 1;
+    }
+  else
+    *factors_count += *nsquarefactors;
   return NULL;
 #undef MAYBE_PUSH
 }
