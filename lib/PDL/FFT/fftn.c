@@ -263,6 +263,11 @@ factorise(
   *factors_count = 0;
   *nsquarefactors = 0;
   if (max_factor) *max_factor = 0;
+  if (dim_length < 6) {
+    MAYBE_PUSH(dim_length);
+    if (unpaired_factors_product) *unpaired_factors_product = dim_length;
+    return(NULL);
+  }
   while ((dim_length & 0xF) == 0) {	/* paired factors of 4 */
     MAYBE_PUSH(4);
     dim_length >>= 4;

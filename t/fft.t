@@ -42,6 +42,9 @@ is $@, '', 'no error with 52488=11 factors';
 
 eval { long(0)->factorise };
 like $@, qr/can't factorise/;
+is_pdl long($_)->factorise, indx([[$_]]), 'fast return works' for 1..5;
+is_pdl long(6)->factorise, indx([[2,3]]), 'non-fast return works';
+is_pdl long(48)->factorise, indx([[4,3,4]]), 'palindrome works';
 is_pdl longlong(0x8000000B)->factorise->prodover, indx([0x8000000B]), 'no 32-bit overflow' if $Config{ptrsize} == 8;
 
 my $pa = rfits("lib/PDL/Demos/m51.fits");
