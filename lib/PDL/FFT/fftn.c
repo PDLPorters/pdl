@@ -266,14 +266,11 @@ factorise(
       MAYBE_PUSH(j);
   if (unpaired_factors_product) *unpaired_factors_product = dim_length;
   *nsquarefactors = *factors_count;
-  if ((dim_length & 0x3) == 0) { /* exactly divisible by 4 */
-    MAYBE_PUSH(4);
-    dim_length >>= 2;
-  }
-  if ((dim_length & 0x1) == 0) { /* exactly divisible by 2 */
-    MAYBE_PUSH(2);
-    dim_length >>= 1;
-  }
+  for (j = 2; j >= 1; j--)
+    if ((dim_length & (1 << j)-1) == 0) {
+      MAYBE_PUSH(1 << j);
+      dim_length >>= j;
+    }
   for (j = 3; j < MAX_J && j * j <= dim_length; j += 2) {
     if ((dim_length % j) == 0) {
       MAYBE_PUSH(j);
