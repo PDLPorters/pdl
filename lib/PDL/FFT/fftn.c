@@ -51,9 +51,10 @@
  *	fftradix / fftradixf
  *
  * ----------------------------------------------------------------------*
- * char *fftradix (REAL Re[], REAL Im[], size_t total_elements, size_t dim_length,
- *   size_t next_dim_stride, int iSign, ptrdiff_t factors[], int factors_count,
- *   size_t work_count, int nsquarefactors, size_t perms_count);
+ * char *fftradix (REAL Re[], REAL Im[], size_t total_elements,
+ *   size_t dim_length, size_t next_dim_stride, int iSign,
+ *   ptrdiff_t factors[], int factors_count, int nsquarefactors,
+ *   size_t work_count, size_t trig_count, size_t perms_count);
  *
  * Re and Im hold the real and imaginary components of the data, and
  * return the resulting real and imaginary Fourier coefficients.
@@ -356,8 +357,9 @@ FFTRADIX(
   int iSign,
   ptrdiff_t factors[],
   int factors_count,
-  size_t work_count,
   int nsquarefactors,
+  size_t work_count,
+  size_t trig_count,
   size_t perms_count)
 {
 #ifndef FFTRADIX_RETURN
@@ -378,8 +380,8 @@ FFTRADIX(
   t *p = malloc(sizeof(t) * n);
 #endif
   FFTRADIX_MALLOC(CPLXFIX, Tmp, work_count); /* temp space for complex data */
-  FFTRADIX_MALLOC(REALFIX, Cos, work_count); /* Cosine values */
-  FFTRADIX_MALLOC(REALFIX, Sin, work_count); /* Sine values */
+  FFTRADIX_MALLOC(REALFIX, Cos, trig_count); /* Cosine values */
+  FFTRADIX_MALLOC(REALFIX, Sin, trig_count); /* Sine values */
   FFTRADIX_MALLOC(ptrdiff_t, perms, perms_count);
 #undef FFTRADIX_MALLOC
   if (!Tmp || !Cos || !Sin || !perms) FFTRADIX_RETURN("insufficient memory");
@@ -875,15 +877,15 @@ FFTN FFTN_ARGS(REAL)
     factors_cumucounts[i] = factors_counts[i] + (i ? factors_cumucounts[i-1] : 0);
     factors = realloc(factors, sizeof(ptrdiff_t) * (factors_cumucounts[i] + FFT_NFACTOR));
     if (!factors)
-      FFTN_RETURN("allocation error");
+      FFTN_RETURN("re-allocation error");
   }
   for (i = 0; i < ndim; i++) {
     ptrdiff_t this_offset = i ? factors_cumucounts[i-1] : 0;
     next_dim_stride *= dims[i];
     ret = FFTRADIX(Re, Im, total_elements, dims[i],
       next_dim_stride, iSign,
-      factors + this_offset, factors_counts[i], work_count, squarefactors_counts[i],
-      perms_count);
+      factors + this_offset, factors_counts[i], squarefactors_counts[i],
+      work_count, work_count, perms_count);
     if (ret)
       FFTN_RETURN(ret);
   }
