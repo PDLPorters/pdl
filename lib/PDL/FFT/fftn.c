@@ -252,6 +252,12 @@ factorise(
       if (factor) factor[*factors_count] = (val); \
       *factors_count += 1; \
     } while (0)
+#define UNPAIRED_PUSH(val) \
+    do { \
+      if (unpaired_count >= FFT_NFACTOR) return "factorise exceeded buffer"; \
+      if (max_factor && *max_factor < (val)) *max_factor = (val); \
+      unpaired_factors[unpaired_count++] = (val); \
+    } while (0)
   if (dim_length < 1) return "can't factorise < 1";
   *factors_count = 0;
   *nsquarefactors = 0;
@@ -260,32 +266,43 @@ factorise(
     MAYBE_PUSH(4);
     dim_length >>= 4;
   }
-  ptrdiff_t j, jj;		/* factors of 3, 5, 7, ... */
-  for (j = 3; j < MAX_J && j * j <= dim_length; j += 2)
-    for (jj = j * j; (dim_length % jj) == 0; dim_length /= jj)
-      MAYBE_PUSH(j);
-  if (unpaired_factors_product) *unpaired_factors_product = dim_length;
-  *nsquarefactors = *factors_count;
+  int unpaired_count = 0;
+  ptrdiff_t j, unpaired_factors[FFT_NFACTOR];
   for (j = 2; j >= 1; j--)
     if ((dim_length & ((1 << j)-1)) == 0) {
-      MAYBE_PUSH(1 << j);
+      UNPAIRED_PUSH(1 << j);
       dim_length >>= j;
     }
   for (j = 3; j < MAX_J && j * j <= dim_length; j += 2) {
-    if ((dim_length % j) == 0) {
-      MAYBE_PUSH(j);
+    while ((dim_length % j) == 0) {
       dim_length /= j;
+      if ((dim_length % j) == 0) {
+        dim_length /= j;
+        MAYBE_PUSH(j);
+      } else { /* last one */
+        UNPAIRED_PUSH(j);
+        break;
+      }
     }
   }
   if (dim_length > 1) /* if j^2 exceeded, dim_length was prime */
-    MAYBE_PUSH(dim_length);
-  if (factor)
+    UNPAIRED_PUSH(dim_length);
+  *nsquarefactors = *factors_count;
+  if (unpaired_factors_product) {
+    *unpaired_factors_product = 1;
+    for (j = 0; j < unpaired_count; j++)
+      *unpaired_factors_product *= unpaired_factors[j];
+  }
+  if (factor) {
+    for (j = 0; j < unpaired_count; j++)
+      MAYBE_PUSH(unpaired_factors[j]);
     for (j = *nsquarefactors; j > 0; j--)
       MAYBE_PUSH(factor[j - 1]);
-  else
-    *factors_count += *nsquarefactors;
+  } else
+    *factors_count += *nsquarefactors + unpaired_count;
   return NULL;
 #undef MAYBE_PUSH
+#undef UNPAIRED_PUSH
 }
 
 # define FFTN		FFT_CONCAT(fftn, FFT_SUFFIX) /* maybe trailing [fl] */
