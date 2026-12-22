@@ -248,8 +248,8 @@ factorise(
 #define MAYBE_PUSH(val) \
     do { \
       if (factor && *factors_count >= bufsiz) return "factorise exceeded buffer"; \
-      if (max_factor && *max_factor < val) *max_factor = val; \
-      if (factor) factor[*factors_count] = val; \
+      if (max_factor && *max_factor < (val)) *max_factor = (val); \
+      if (factor) factor[*factors_count] = (val); \
       *factors_count += 1; \
     } while (0)
   if (dim_length < 1) return "can't factorise < 1";
@@ -267,7 +267,7 @@ factorise(
   if (unpaired_factors_product) *unpaired_factors_product = dim_length;
   *nsquarefactors = *factors_count;
   for (j = 2; j >= 1; j--)
-    if ((dim_length & (1 << j)-1) == 0) {
+    if ((dim_length & ((1 << j)-1)) == 0) {
       MAYBE_PUSH(1 << j);
       dim_length >>= j;
     }
