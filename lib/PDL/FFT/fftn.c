@@ -218,10 +218,6 @@ char *calc_workspace(
     *total_elements *= dims[i];
   }
   /* determine maximum number of factors and permutations */
-  /*
-   * follow John Beale's example, just use the largest dimension and don't
-   * worry about excess allocation.  May be someone else will do it?
-   */
   if (dims != NULL) {
     size_t i;
     for (*work_count = *perms_count = 1, i = 0; i < ndim; i++) {
@@ -311,8 +307,9 @@ factorise(
 #undef UNPAIRED_PUSH
 }
 
-# define FFTN		FFT_CONCAT(fftn, FFT_SUFFIX) /* maybe trailing [fl] */
-# define FFTRADIX	FFT_CONCAT(fftradix, FFT_SUFFIX) /* maybe trailing [fl] */
+#define FFTN     FFT_CONCAT(fftn, FFT_SUFFIX)     /* maybe trailing [fl] */
+#define FFTRADIX FFT_CONCAT(fftradix, FFT_SUFFIX) /* maybe trailing [fl] */
+#define FFT_MAX_SPECIAL_FACTOR 5
 
 #define REAL_SWAP(a, b) \
   do { REALFIX tmp = a; a = b; b = tmp; } while (0)
@@ -875,12 +872,21 @@ FFTN FFTN_ARGS(REAL)
   if (!factors_cumucounts || !factors_counts || !squarefactors_counts || !factors)
     FFTN_RETURN("allocation error");
   size_t next_dim_stride = 1;
-  size_t i;
+  size_t i, max_work_count = 0, max_trig_count = 0, max_perms_count = 0;
   for (i = 0; i < ndim; i++) {
     ptrdiff_t this_offset = i ? factors_cumucounts[i-1] : 0;
-    ret = factorise(dims[i], &factors_counts[i], &squarefactors_counts[i], factors + this_offset, FFT_NFACTOR, NULL, NULL);
+    ptrdiff_t max_factor, unpaired_factors_product;
+    ret = factorise(dims[i], &factors_counts[i], &squarefactors_counts[i], factors + this_offset, FFT_NFACTOR, &max_factor, &unpaired_factors_product);
     if (ret)
       FFTN_RETURN(ret);
+    size_t work_count = max_factor;
+    if (work_count > max_work_count) max_work_count = work_count;
+    size_t trig_count = (max_factor > FFT_MAX_SPECIAL_FACTOR) ? max_factor : 0;
+    if (trig_count > max_trig_count) max_trig_count = trig_count;
+    size_t stage1_count = squarefactors_counts[i] ? (factors_counts[i] + 1) : 0;
+    size_t stage2_count = (factors_counts[i] > 2 * squarefactors_counts[i] + 1) ? (unpaired_factors_product + 1) : 0;
+    size_t perms_count  = (stage1_count > stage2_count) ? stage1_count : stage2_count;
+    if (perms_count > max_perms_count) max_perms_count = perms_count;
     factors_cumucounts[i] = factors_counts[i] + (i ? factors_cumucounts[i-1] : 0);
     factors = realloc(factors, sizeof(ptrdiff_t) * (factors_cumucounts[i] + FFT_NFACTOR));
     if (!factors)
@@ -892,7 +898,7 @@ FFTN FFTN_ARGS(REAL)
     ret = FFTRADIX(Re, Im, total_elements, dims[i],
       next_dim_stride, iSign,
       factors + this_offset, factors_counts[i], squarefactors_counts[i],
-      work_count, work_count, perms_count);
+      max_work_count, max_trig_count, max_perms_count);
     if (ret)
       FFTN_RETURN(ret);
   }
