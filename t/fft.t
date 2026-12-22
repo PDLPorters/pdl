@@ -29,15 +29,14 @@ is $@, '', 'no error with 52488=11 factors';
 
 {
   my $in = (sequence(long, 16) + 1) * 99;
-  is_pdl factors_count($in), long('3 4 4 5 4 5 4 6 5 5 4 6 4 5 5 5'), 'right factor counts';
+  is_pdl factors_count($in), long('3 4 4 4 4 5 4 5 5 5 4 5 4 5 5 5'), 'right factor counts';
   is_pdl my $got = factorise($in), long('
-    3 11 3 1 1 1; 3 2 11 3 1 1; 3 3 11 3 1 1; 3 2 11 2 3 1; 3 5 11 3 1 1;
-    3 2 3 11 3 1; 3 7 11 3 1 1; 3 2 2 11 2 3; 3 3 11 3 3 1; 3 2 5 11 3 1;
-    3 11 11 3 1 1; 3 2 3 11 2 3; 3 11 13 3 1 1; 3 2 7 11 3 1;
-    3 3 5 11 3 1; 4 3 11 3 4 1
+    3 11 3 1 1; 3 2 11 3 1; 3 3 11 3 1; 3 4 11 3 1; 3 5 11 3 1; 3 2 3 11 3;
+    3 7 11 3 1; 3 4 2 11 3; 3 3 11 3 3; 3 2 5 11 3; 3 11 11 3 1; 3 4 3 11 3;
+    3 11 13 3 1; 3 2 7 11 3; 3 3 5 11 3; 4 3 11 3 4
   '), 'right factor values';
   is_pdl $got->prodover, $in, 'factor roundtrip';
-  eval { PDL::_factorise_int(long(8), PDL->null, 2) };
+  eval { PDL::_factorise_int(long(8), PDL->null, 1) };
   like $@, qr/factorise exceeded buffer/;
 }
 

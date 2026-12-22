@@ -265,29 +265,23 @@ factorise(
     for (jj = j * j; (dim_length % jj) == 0; dim_length /= jj)
       MAYBE_PUSH(j);
   if (unpaired_factors_product) *unpaired_factors_product = dim_length;
-  if (dim_length <= 4) {
-    *nsquarefactors = *factors_count;
-    if (dim_length != 1)
-      MAYBE_PUSH(dim_length);
-  } else {
-    if ((dim_length & 0x3) == 0) { /* exactly divisible by 4 */
-      MAYBE_PUSH(2);
-      dim_length >>= 2;
-    }
-    *nsquarefactors = *factors_count;
-    if ((dim_length & 0x1) == 0) { /* exactly divisible by 2 */
-      MAYBE_PUSH(2);
-      dim_length >>= 1;
-    }
-    for (j = 3; j < MAX_J && j * j <= dim_length; j += 2) {
-      if ((dim_length % j) == 0) {
-        MAYBE_PUSH(j);
-        dim_length /= j;
-      }
-    }
-    if (dim_length > 1) /* if j^2 exceeded, dim_length was prime */
-      MAYBE_PUSH(dim_length);
+  *nsquarefactors = *factors_count;
+  if ((dim_length & 0x3) == 0) { /* exactly divisible by 4 */
+    MAYBE_PUSH(4);
+    dim_length >>= 2;
   }
+  if ((dim_length & 0x1) == 0) { /* exactly divisible by 2 */
+    MAYBE_PUSH(2);
+    dim_length >>= 1;
+  }
+  for (j = 3; j < MAX_J && j * j <= dim_length; j += 2) {
+    if ((dim_length % j) == 0) {
+      MAYBE_PUSH(j);
+      dim_length /= j;
+    }
+  }
+  if (dim_length > 1) /* if j^2 exceeded, dim_length was prime */
+    MAYBE_PUSH(dim_length);
   if (factor)
     for (j = *nsquarefactors; j > 0; j--)
       MAYBE_PUSH(factor[j - 1]);
