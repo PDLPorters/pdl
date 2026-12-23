@@ -378,4 +378,27 @@ test_carto(t_vertical(), $small_slice, pdl('
 '));
 }
 
+{
+# Test built-in PDL::Transform::Linear::try_fuse() in t_compose()
+my $t1 = t_linear({ scale => [2, 3], pre => [-1, 4], post => [0.5, -1.5] });
+my $t2 = t_linear({ rot => 30, pre => [2, -1], post => [3, 5] });
+my $fused = t_compose($t2, $t1);
+isa_ok $fused, 'PDL::Transform::Linear', 'two t_linear transforms fuse into a single PDL::Transform::Linear';
+my $pts = pdl([1, 2], [-3, 4], [0, -5]);
+is_pdl $fused->apply($pts), $t2->apply($t1->apply($pts)), 'fused t_linear apply matches sequential composition';
+is_pdl $fused->invert($fused->apply($pts)), $pts, 'fused t_linear invert round-trips';
+
+my $s = t_scale([2, 3]);
+my $o = t_offset([1, -2]);
+my $so = t_compose($s, $o);
+isa_ok $so, 'PDL::Transform::Linear', 't_scale o t_offset fuses into a single PDL::Transform::Linear';
+is_pdl $so->apply($pts), $s->apply($o->apply($pts)), 'fused t_scale o t_offset matches sequential apply';
+
+my $nf = t_code(sub { $_[0] + 10 });
+my $mixed = t_compose($s, $o, $nf);
+isa_ok $mixed, 'PDL::Transform::Composition', 'mixed composition with non-fusable transform stays PDL::Transform::Composition';
+is scalar(@{$mixed->{params}{clist}}), 2, 'adjacent linear pair collapsed inside 3-element composition';
+is_pdl $mixed->apply($pts), $s->apply($o->apply($nf->apply($pts))), 'mixed fused composition applies in mathematical order';
+}
+
 done_testing;

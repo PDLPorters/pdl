@@ -2072,7 +2072,26 @@ sub compose {
       $me->{name} .= " o ".$f->{name};
     }
   }
-  $me->{name}=~ s/^ o //; # Get rid of leading composition mark
+  # Adjacent-pair fusion: allow compatible transforms in the composition
+  # list (in mathematical order: $outer o $inner) to fuse via try_fuse().
+  if (@clist > 1) {
+    my @fused = $clist[0];
+    for my $i (1 .. $#clist) {
+      my $outer = $fused[-1];
+      my $inner = $clist[$i];
+      if ($outer->can('try_fuse')) {
+        my $merged = $outer->try_fuse($inner);
+        if (defined $merged) {
+          $fused[-1] = $merged;
+          next;
+        }
+      }
+      push @fused, $inner;
+    }
+    @clist = @fused;
+  }
+  return $clist[0] if @clist == 1;
+  $me->{name} = join(' o ', map { $_->{name} } @clist);
   $me->{otype} = $funcs[0]->{otype};
   $me->{ounit} = $funcs[0]->{ounit};
   $me->{itype} = $funcs[-1]->{itype};
@@ -2761,6 +2780,29 @@ sub new {
   } : undef;
 
   return $me;
+}
+
+sub try_fuse {
+  my ($self, $inner) = @_;
+  return undef unless ref($inner) eq __PACKAGE__;
+  return undef if $self->{is_inverse} || $inner->{is_inverse};
+  return undef unless $self->{idim} == $inner->{odim}
+                   && $self->{idim} == $self->{odim}
+                   && $inner->{idim} == $inner->{odim};
+  my $m1   = $inner->{params}{matrix};
+  my $m2   = $self->{params}{matrix};
+  my $pre1 = $inner->{params}{pre};
+  my $mid  = PDL->zeroes($self->{idim}) + $inner->{params}{post} + $self->{params}{pre};
+  my $post = ($mid x $m2)->clump(-1) + $self->{params}{post};
+  return __PACKAGE__->new({
+    matrix => ($m1 x $m2)->sever,
+    pre    => $pre1->copy,
+    post   => $post->sever,
+    itype  => $inner->{itype},
+    iunit  => $inner->{iunit},
+    otype  => $self->{otype},
+    ounit  => $self->{ounit},
+  });
 }
 
 sub stringify {
