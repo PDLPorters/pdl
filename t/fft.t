@@ -93,6 +93,10 @@ my $pb = $pa->copy;
 realfft($pb);
 realifft($pb);
 is_pdl $pb, $pa, "realfft";
+my $pc = sin(sequence(10000)); # capturing what broke PDL::DSP::Windows
+realfft(my $pd = $pc->copy);
+realifft($pd);
+is_pdl $pd, $pc, "realfft 10k elements";
 }
 
 # Test that errors are properly caught
