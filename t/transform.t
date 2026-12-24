@@ -401,7 +401,27 @@ is scalar(@{$mixed->{params}{clist}}), 2, 'adjacent linear pair collapsed inside
 is $mixed->{name}, $mixed->{params}{clist}[0]{name} . ' o ' . $mixed->{params}{clist}[1]{name}, 'composition name reflects post-fusion clist';
 is_pdl $mixed->apply($pts), $s->apply($o->apply($nf->apply($pts))), 'mixed fused composition applies in mathematical order';
 
-# Dimensionally incompatible pair (inner odim=3 != outer idim=2) must not fuse
+# Non-square, matmul-compatible fusion (3D -> 2D -> 4D) with non-zero pre and post on both
+my $m_in  = pdl([1, 2], [3, -1], [0.5, 4]);                      # (2, 3): 3D -> 2D
+my $m_out = pdl([1, 0, -2, 3], [0.5, 2, 1, -1]);                 # (4, 2): 2D -> 4D
+my $t_in  = t_linear({ matrix => $m_in,  pre => [1, -2, 0.5], post => [3, -1] });
+my $t_out = t_linear({ matrix => $m_out, pre => [-0.5, 2],    post => [1, 2, -3, 4] });
+is $t_in->{idim}, 3, 'non-square t_linear idim matches matrix dim(1)';
+is $t_in->{odim}, 2, 'non-square t_linear odim matches matrix dim(0)';
+ok !defined($t_in->{inv}), 'non-square t_linear has no inverse';
+my $rect_fused = t_compose($t_out, $t_in);
+isa_ok $rect_fused, 'PDL::Transform::Linear', 'non-square matmul-compatible t_linear pair fuses into PDL::Transform::Linear';
+is $rect_fused->{idim}, 3, 'fused non-square t_linear has inner idim';
+is $rect_fused->{odim}, 4, 'fused non-square t_linear has outer odim';
+my $pts3 = pdl([1, 2, 3], [-2, 0.5, 4]);
+is_pdl $rect_fused->apply($pts3), $t_out->apply($t_in->apply($pts3)), 'fused non-square t_linear with pre/post matches sequential apply';
+
+# Dimensionally incompatible pair (inner odim=2 != outer idim=3) must not fuse
+my $incompat_rect = t_compose($t_in, $t_in);
+isa_ok $incompat_rect, 'PDL::Transform::Composition', 'matmul-incompatible non-square t_linear pair does not fuse';
+is scalar(@{$incompat_rect->{params}{clist}}), 2, 'incompatible non-square pair keeps both transforms in clist';
+
+# Dimensionally incompatible square pair (2D o 3D) must not fuse
 my $t3d = t_linear({ scale => [2, 3, 4], pre => [1, -1, 2], post => [0.5, 1.5, -0.5] });
 my $incompat = t_compose($t2, $t3d);
 isa_ok $incompat, 'PDL::Transform::Composition', 'matmul-incompatible t_linear pair (2D o 3D) does not fuse';

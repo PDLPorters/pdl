@@ -2651,8 +2651,8 @@ sub new {
   my $rot = $me->{params}{rot};
   if (defined($me->{params}{matrix})) {
     my $mat = $me->{params}{matrix} = $me->{params}{matrix}->slice(":,:");
-    $me->{idim} = $mat->dim(0);
-    $me->{odim} = $mat->dim(1);
+    $me->{idim} = $mat->dim(1);
+    $me->{odim} = $mat->dim(0);
 
   } else {
     if (defined($me->{params}->{rot}) &&
@@ -2733,9 +2733,9 @@ sub new {
   $me->{params}{matrix}->diagonal(0,1) *= $scale
     if defined($scale);
 
-  # Check for an inverse and apply it if possible
+  # Check for an inverse and apply it if possible (only square matrices are invertible)
   my($o2);
-  if ($me->{params}{matrix}->det($o2 = {lu=>undef})) {
+  if ($me->{idim} == $me->{odim} && $me->{params}{matrix}->det($o2 = {lu=>undef})) {
     $me->{params}{inverse} = $me->{params}{matrix}->inv($o2);
   } else {
     delete $me->{params}{inverse};
@@ -2753,13 +2753,19 @@ sub new {
   # The meat -- just shift, matrix-multiply, and shift again.
   $me->{func} = sub {
     my ($in,$opt) = @_;
-    my $d = $opt->{matrix}->dim(0)-1;
-    barf("Linear transform: transform is @{[$d+1]}-D; data is ".$in->dim(0))
-        if $in->dim(0) <= $d;
+    my $idim = $opt->{idim};
+    my $odim = $opt->{odim};
+    my $d = $idim - 1;
+    barf("Linear transform: transform is $idim-D; data is ".$in->dim(0))
+        if $in->dim(0) < $idim;
     my $x = $in->slice("0:$d")->copy + $opt->{pre};
-    my $out = $in->new_or_inplace;
-    $out->slice("0:$d") .= $x x $opt->{matrix} + $opt->{post};
-    return $out;
+    my $y = $x x $opt->{matrix} + $opt->{post};
+    if ($idim == $odim) {
+      my $out = $in->new_or_inplace;
+      $out->slice("0:$d") .= $y;
+      return $out;
+    }
+    return $y->sever;
   };
 
   $me->{inv} = (defined $me->{params}{inverse}) ? sub {
