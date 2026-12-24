@@ -398,7 +398,14 @@ my $nf = t_code(sub { $_[0] + 10 });
 my $mixed = t_compose($s, $o, $nf);
 isa_ok $mixed, 'PDL::Transform::Composition', 'mixed composition with non-fusable transform stays PDL::Transform::Composition';
 is scalar(@{$mixed->{params}{clist}}), 2, 'adjacent linear pair collapsed inside 3-element composition';
+is $mixed->{name}, $mixed->{params}{clist}[0]{name} . ' o ' . $mixed->{params}{clist}[1]{name}, 'composition name reflects post-fusion clist';
 is_pdl $mixed->apply($pts), $s->apply($o->apply($nf->apply($pts))), 'mixed fused composition applies in mathematical order';
+
+# Dimensionally incompatible pair (inner odim=3 != outer idim=2) must not fuse
+my $t3d = t_linear({ scale => [2, 3, 4], pre => [1, -1, 2], post => [0.5, 1.5, -0.5] });
+my $incompat = t_compose($t2, $t3d);
+isa_ok $incompat, 'PDL::Transform::Composition', 'matmul-incompatible t_linear pair (2D o 3D) does not fuse';
+is scalar(@{$incompat->{params}{clist}}), 2, 'incompatible pair keeps both transforms in clist';
 }
 
 done_testing;

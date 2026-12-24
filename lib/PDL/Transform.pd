@@ -2077,16 +2077,10 @@ sub compose {
   if (@clist > 1) {
     my @fused = $clist[0];
     for my $i (1 .. $#clist) {
-      my $outer = $fused[-1];
-      my $inner = $clist[$i];
-      if ($outer->can('try_fuse')) {
-        my $merged = $outer->try_fuse($inner);
-        if (defined $merged) {
-          $fused[-1] = $merged;
-          next;
-        }
-      }
-      push @fused, $inner;
+      my ($outer, $inner) = ($fused[-1], $clist[$i]);
+      push(@fused, $inner), next
+        unless $outer->can('try_fuse') and defined(my $merged = $outer->try_fuse($inner));
+      $fused[-1] = $merged;
     }
     @clist = @fused;
   }
@@ -2786,9 +2780,7 @@ sub try_fuse {
   my ($self, $inner) = @_;
   return undef unless ref($inner) eq __PACKAGE__;
   return undef if $self->{is_inverse} || $inner->{is_inverse};
-  return undef unless $self->{idim} == $inner->{odim}
-                   && $self->{idim} == $self->{odim}
-                   && $inner->{idim} == $inner->{odim};
+  return undef unless $self->{idim} == $inner->{odim};
   my $m1   = $inner->{params}{matrix};
   my $m2   = $self->{params}{matrix};
   my $pre1 = $inner->{params}{pre};
