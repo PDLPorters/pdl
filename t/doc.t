@@ -165,7 +165,7 @@ zeroes, ones, sequence.
 
 EOF
 my $m_also_text = <<'EOF';
-=head2 funcparen()
+=head2 funcparen(), funcargs($x, \%opt)
 
 =for ref
 
@@ -180,10 +180,19 @@ is_deeply $mzeroes_got, {
       'Ref' => 'Module: a convenience matrix class for column-major access'
     }
   },
+  'funcargs' => {
+    'PDL::Matrix' => {
+      'Crossref' => 'funcparen',
+      'File' => 'Matrix.pm',
+      'Module' => 'PDL::Matrix',
+      'Sig' => '$x, \%opt'
+    }
+  },
   'funcparen' => {
     'PDL::Matrix' => {
       'File' => 'Matrix.pm',
       'Module' => 'PDL::Matrix',
+      'Names' => 'funcparen,funcargs',
       'Ref' => 'Has parens in title.'
     }
   },
@@ -218,6 +227,11 @@ is $func_text, $mz_text;
 open $pod_fh, '<', \$mzeroes_text;
 open $func_fh, '>', \$func_text;
 PDL::Doc::getfuncdocs('funcparen', $pod_fh, $func_fh);
+$func_text =~ s#\n+\z#\n#;
+is $func_text, $m_also_text;
+open $pod_fh, '<', \$mzeroes_text;
+open $func_fh, '>', \$func_text;
+PDL::Doc::getfuncdocs('funcargs', $pod_fh, $func_fh);
 $func_text =~ s#\n+\z#\n#;
 is $func_text, $m_also_text;
 
