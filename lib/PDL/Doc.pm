@@ -96,8 +96,8 @@ sub cmd_head2 {
   return if $text =~ /^The\s/; # heuristic to deal with GSL::CDF descriptive =head2
   return if !$this->{interested_head1s}{$this->{Mode} // ''};
   # A function can have multiple names (ex: zeros and zeroes),
-  # so split at the commas
-  my @funcs = split ',', $text;
+  # so split at the commas, but not those inside an argument list
+  my @funcs = split /,(?![^(]*\))/, $text;
   # Remove parentheses (so myfunc and myfunc() both work)
   my @names = map {$1 if m/\s*([^\s\(]+)\s*/} @funcs;
   confess "error parsing function list '$text'"
