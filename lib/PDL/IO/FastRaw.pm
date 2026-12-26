@@ -390,34 +390,31 @@ Specify the header file name.
 =cut
 
 sub PDL::mapfraw {
-        my $class = shift;
-	my($name,$opts) = @_;
-	my $hdr;
-	if($opts->{Dims}) {
-		$hdr->{Type} = $opts->{Datatype} // double->enum;
-		$hdr->{Dims} = $opts->{Dims};
-		$hdr->{NDims} = scalar(@{$opts->{Dims}});
-	} else {
-		$hdr = _read_frawhdr($name,$opts);
-	}
-	my $s = PDL::Core::howbig($hdr->{Type});
-	for(@{$hdr->{Dims}}) {
-		$s *= $_;
-	}
-	my $pdl = $class->zeroes(PDL::Type->new($hdr->{Type}));
-        $pdl->set_data_by_file_map(
-            $name,
-            $s,
-            1,
-            ($opts->{ReadOnly}?0:1),
-            ($opts->{Creat}?1:0),
-            (0644),
-            ($opts->{Creat} || $opts->{Trunc} ? 1:0)
-        );
-	$pdl->setdims($hdr->{Dims});
-	$pdl->set_donttouchdata;
-	_writefrawhdr($pdl,$name,$opts) if $opts->{Creat};
-	$pdl;
+  my ($class,$name,$opts) = @_;
+  my $hdr;
+  if($opts->{Dims}) {
+    $hdr->{Type} = $opts->{Datatype} // double->enum;
+    $hdr->{Dims} = $opts->{Dims};
+    $hdr->{NDims} = scalar(@{$opts->{Dims}});
+  } else {
+    $hdr = _read_frawhdr($name,$opts);
+  }
+  my $s = PDL::Core::howbig($hdr->{Type});
+  $s *= $_ for @{$hdr->{Dims}};
+  my $pdl = $class->zeroes(PDL::Type->new($hdr->{Type}));
+  $pdl->set_data_by_file_map(
+    $name,
+    $s,
+    1,
+    ($opts->{ReadOnly}?0:1),
+    ($opts->{Creat}?1:0),
+    (0644),
+    ($opts->{Creat} || $opts->{Trunc} ? 1:0)
+  );
+  $pdl->setdims($hdr->{Dims});
+  $pdl->set_donttouchdata;
+  _writefrawhdr($pdl,$name,$opts) if $opts->{Creat};
+  $pdl;
 }
 
 =head2 maptextfraw
