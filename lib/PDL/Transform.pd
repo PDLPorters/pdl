@@ -267,6 +267,8 @@ use overload '!'  => \&t_inverse;
 use PDL::LiteF;
 use PDL::MatrixOps;
 use PDL::Constants qw(PI DEG2RAD);
+use PDL::Options ();
+use Scalar::Util qw(looks_like_number);
 
 #### little helper kludge parses a list of synonyms
 sub _opt {
@@ -1539,10 +1541,27 @@ sub PDL::match {
 
 
 *PDL::map = \&map;
+sub _contains_t_map {
+  my ($t) = @_;
+  return 0 unless defined($t) && UNIVERSAL::isa($t, 'PDL::Transform');
+  return 1 if UNIVERSAL::isa($t, 'PDL::Transform::Map');
+  if (UNIVERSAL::isa($t, 'PDL::Transform::Composition')) {
+    for my $sub (@{ $t->{params}{clist} || [] }) {
+      return 1 if _contains_t_map($sub);
+    }
+  }
+  if (UNIVERSAL::isa($t, 'PDL::Transform::OnDims')) {
+    return 1 if _contains_t_map($t->{params}{inner_t});
+  }
+  return 0;
+}
+
 sub map {
   my ($me, $in, $tmp, $opt) = @_;
   ($in, $me) = ($me, $in)
     if UNIVERSAL::isa($me,'PDL') && UNIVERSAL::isa($in,'PDL::Transform');
+  barf('PDL::Transform::map: cannot use t_map inside map()')
+    if _contains_t_map($me);
   barf ("PDL::Transform::map: source is not defined or is not a PDL\n")
     unless(defined $in and  UNIVERSAL::isa($in,'PDL'));
   barf ("PDL::Transform::map: source is empty\n")
@@ -2072,19 +2091,30 @@ sub compose {
       $me->{name} .= " o ".$f->{name};
     }
   }
-  # Adjacent-pair fusion: allow compatible transforms in the composition
-  # list (in mathematical order: $outer o $inner) to fuse via try_fuse().
+  # Stack-based adjacent-pair fusion: allow compatible transforms in the
+  # composition list (in mathematical order: $outer o $inner, where $inner
+  # is applied first and $outer second) to fuse via $outer->try_fuse($inner).
   if (@clist > 1) {
-    my @fused = $clist[0];
-    for my $i (1 .. $#clist) {
-      my ($outer, $inner) = ($fused[-1], $clist[$i]);
-      push(@fused, $inner), next
-        unless $outer->can('try_fuse') and defined(my $merged = $outer->try_fuse($inner));
-      $fused[-1] = $merged;
+    my @fused;
+    for my $next (@clist) {
+      push @fused, $next;
+      while (@fused >= 2) {
+        my ($outer, $inner) = @fused[-2, -1];
+        last unless $outer->can('try_fuse');
+        my $merged = $outer->try_fuse($inner);
+        last unless defined $merged;
+        splice @fused, -2, 2, $merged;
+      }
     }
     @clist = @fused;
   }
   return $clist[0] if @clist == 1;
+  $me->{idim} = 0;
+  $me->{odim} = 0;
+  for my $f (@clist) {
+    $me->{idim} = $f->{idim} if $f->{idim} > $me->{idim};
+    $me->{odim} = $f->{odim} if $f->{odim} > $me->{odim};
+  }
   $me->{name} = join(' o ', map { $_->{name} } @clist);
   $me->{otype} = $funcs[0]->{otype};
   $me->{ounit} = $funcs[0]->{ounit};
@@ -2782,25 +2812,101 @@ sub new {
   return $me;
 }
 
+sub _meta_compatible {
+  my ($out_meta, $in_meta) = @_;
+  return 1 if !defined($out_meta) || !defined($in_meta);
+  if (!ref($out_meta) && !ref($in_meta)) {
+    return ($out_meta eq '' || $in_meta eq '' || $out_meta eq $in_meta) ? 1 : 0;
+  }
+  if (ref($out_meta) eq 'ARRAY' && ref($in_meta) eq 'ARRAY') {
+    return 1 if !@$out_meta || !@$in_meta;
+    return 0 if @$out_meta != @$in_meta;
+    for my $i (0 .. $#$out_meta) {
+      my ($a, $b) = ($out_meta->[$i], $in_meta->[$i]);
+      next if !defined($a) || $a eq '' || !defined($b) || $b eq '';
+      return 0 if $a ne $b;
+    }
+    return 1;
+  }
+  return 0;
+}
+
 sub try_fuse {
   my ($self, $inner) = @_;
   return undef unless ref($inner) eq __PACKAGE__;
   return undef if $self->{is_inverse} || $inner->{is_inverse};
-  return undef unless $self->{idim} == $inner->{odim};
-  my $m1   = $inner->{params}{matrix};
-  my $m2   = $self->{params}{matrix};
-  my $pre1 = $inner->{params}{pre};
-  my $mid  = PDL->zeroes($self->{idim}) + $inner->{params}{post} + $self->{params}{pre};
-  my $post = ($mid x $m2)->clump(-1) + $self->{params}{post};
-  return __PACKAGE__->new({
-    matrix => ($m1 x $m2)->sever,
-    pre    => $pre1->copy,
-    post   => $post->sever,
-    itype  => $inner->{itype},
-    iunit  => $inner->{iunit},
-    otype  => $self->{otype},
-    ounit  => $self->{ounit},
-  });
+
+  my $idim1 = $inner->{idim} || 0;
+  my $odim1 = $inner->{odim} || 0;
+  my $idim2 = $self->{idim}  || 0;
+  my $odim2 = $self->{odim}  || 0;
+  return undef if $odim1 && $idim2 && $odim1 != $idim2;
+
+  return undef unless _meta_compatible($inner->{ounit}, $self->{iunit});
+  return undef unless _meta_compatible($inner->{otype}, $self->{itype});
+
+  my $idim = $idim1 || $idim2;
+  my $odim = $odim2 || $odim1;
+
+  my $m1 = $inner->{params}{matrix};
+  my $m2 = $self->{params}{matrix};
+  my $m;
+  if (defined($m1) && defined($m2)) {
+    my $p1 = UNIVERSAL::isa($m1, 'PDL') ? $m1 : PDL->pdl($m1);
+    my $p2 = UNIVERSAL::isa($m2, 'PDL') ? $m2 : PDL->pdl($m2);
+    $m = ($p1->ndims < 2 || $p2->ndims < 2)
+      ? ($p1 * $p2)->sever
+      : ($p1 x $p2)->sever;
+  } elsif (defined $m1) {
+    $m = UNIVERSAL::isa($m1, 'PDL') ? $m1->copy : PDL->pdl($m1);
+  } elsif (defined $m2) {
+    $m = UNIVERSAL::isa($m2, 'PDL') ? $m2->copy : PDL->pdl($m2);
+  }
+
+  my $pre1  = defined($inner->{params}{pre})  ? $inner->{params}{pre}  : 0;
+  my $post1 = defined($inner->{params}{post}) ? $inner->{params}{post} : 0;
+  my $pre2  = defined($self->{params}{pre})   ? $self->{params}{pre}   : 0;
+  my $post2 = defined($self->{params}{post})  ? $self->{params}{post}  : 0;
+
+  my $mid = $post1 + $pre2;
+  my $mid_m2;
+  if (!defined $m2) {
+    $mid_m2 = $mid;
+  } else {
+    my $p2 = UNIVERSAL::isa($m2, 'PDL') ? $m2 : PDL->pdl($m2);
+    if ($p2->ndims < 2) {
+      $mid_m2 = $mid * $p2;
+    } else {
+      my $mid_vec = PDL->zeroes($p2->dim(1)) + $mid;
+      $mid_m2 = ($mid_vec x $p2)->clump(-1);
+    }
+  }
+  my $post = $mid_m2 + $post2;
+
+  my %args = (
+    pre   => UNIVERSAL::isa($pre1, 'PDL') ? $pre1->copy : $pre1,
+    post  => UNIVERSAL::isa($post, 'PDL') ? $post->sever : $post,
+    itype => $inner->{itype},
+    iunit => $inner->{iunit},
+    otype => $self->{otype},
+    ounit => $self->{ounit},
+  );
+  if (defined $m) {
+    $args{matrix} = $m;
+  } elsif ($idim) {
+    $args{dims} = $idim;
+  }
+
+  my $fused = __PACKAGE__->new(\%args);
+  $fused->{idim} = $idim;
+  $fused->{odim} = $odim;
+  $fused->{params}{idim} = $idim;
+  $fused->{params}{odim} = $odim;
+  if (!defined($inner->{inv}) || !defined($self->{inv}) || $idim != $odim) {
+    $fused->{inv} = undef;
+    delete $fused->{params}{inverse};
+  }
+  return $fused;
 }
 
 sub stringify {
@@ -4116,5 +4222,320 @@ sub t_projective {
 }
 
 +======EOD_t_projective======
+
+pp_add_exported('t_cast');
+pp_addpm(<<'+======EOD_t_cast======');
+
+=head2 t_cast
+
+=for usage
+
+  $t = t_cast('float');
+  $t = t_cast(PDL::double());
+
+=for ref
+
+Declarative, non-invertible type-conversion transform.
+
+C<t_cast> accepts a L<PDL::Type> object or a PDL type name string
+(such as C<'float'>, C<'double'>, C<'byte'>, C<'long'>) and validates
+it at construction time.  Applying C<t_cast> converts the input ndarray
+via C<< $in->convert($type) >>, preserving BAD values.
+
+Because type conversion is generally lossy, C<t_cast> has no inverse
+(C<< inv => undef >>) and croaks on C<invert> or C<inverse>.
+
+=cut
+
+@PDL::Transform::Cast::ISA = ('PDL::Transform');
+
+sub t_cast {
+  my ($type) = @_;
+  barf('t_cast: requires a PDL::Type or type name string')
+    unless defined($type) && (!ref($type) || UNIVERSAL::isa($type, 'PDL::Type'));
+  my $pdl_type = UNIVERSAL::isa($type, 'PDL::Type')
+    ? $type
+    : eval { PDL::Type->new($type) };
+  barf("t_cast: unknown PDL type '$type'")
+    unless defined($pdl_type) && UNIVERSAL::isa($pdl_type, 'PDL::Type');
+
+  my $me = PDL::Transform->new;
+  $me->{name}   = 'cast(' . $pdl_type->ioname . ')';
+  $me->{idim}   = 0;
+  $me->{odim}   = 0;
+  $me->{params} = { type => $pdl_type };
+  $me->{func}   = sub {
+    my ($in, $p) = @_;
+    return $in->convert($p->{type});
+  };
+  $me->{inv} = undef;
+  return bless $me, 'PDL::Transform::Cast';
+}
+
++======EOD_t_cast======
+
+pp_add_exported('t_on_dims');
+pp_addpm(<<'+======EOD_t_on_dims======');
+
+=head2 t_on_dims
+
+=for usage
+
+  $t = t_on_dims(\@dims, $inner_t);
+
+=for ref
+
+Apply an inner L<PDL::Transform> along selected ndarray axes.
+
+C<t_on_dims> moves the selected non-negative integer axes C<\@dims> to
+the leading dimensions of the input ndarray, applies C<$inner_t>, and
+restores the original axis order via the inverse permutation.  When
+C<\@dims> is already C<[0 .. $#$dims]>, the dimension-permutation step
+is a zero-copy no-op.
+
+C<t_on_dims> sets C<< idim => 0, odim => 0 >> and validates at
+construction time that C<\@dims> is a non-empty arrayref of unique,
+non-negative integers.  At C<apply>/C<invert> time it validates that
+all axes are within input rank and that C<$inner_t> preserves ndarray
+rank.  Inversion (C<!$t>) is supported whenever C<$inner_t> is
+invertible.
+
+=cut
+
+@PDL::Transform::OnDims::ISA = ('PDL::Transform');
+
+sub _apply_on_dims {
+  my ($in, $dims, $inner_t, $is_inv) = @_;
+  my $ndims = $in->ndims;
+  for my $d (@$dims) {
+    barf("t_on_dims: axis $d out of range for $ndims-D ndarray")
+      if $d >= $ndims;
+  }
+
+  my $is_identity = 1;
+  for my $i (0 .. $#$dims) {
+    if ($dims->[$i] != $i) {
+      $is_identity = 0;
+      last;
+    }
+  }
+
+  my (@fwd, @inv_perm);
+  my $work = $in;
+  if (!$is_identity) {
+    my %sel = map { $_ => 1 } @$dims;
+    @fwd = (@$dims, grep { !$sel{$_} } 0 .. $ndims - 1);
+    $work = $in->reorder(@fwd);
+  }
+
+  my $out = $is_inv ? $inner_t->invert($work) : $inner_t->apply($work);
+  barf('t_on_dims: inner transform changed ndarray rank')
+    unless $out->ndims == $ndims;
+
+  return $out if $is_identity;
+
+  $inv_perm[$fwd[$_]] = $_ for 0 .. $#fwd;
+  return $out->reorder(@inv_perm);
+}
+
+sub t_on_dims {
+  my ($dims, $inner_t) = @_;
+  barf('t_on_dims: first argument must be a non-empty arrayref of axis indices')
+    unless ref($dims) eq 'ARRAY' && @$dims > 0;
+  barf('t_on_dims: second argument must be a PDL::Transform')
+    unless defined($inner_t) && UNIVERSAL::isa($inner_t, 'PDL::Transform');
+
+  my %seen;
+  my @clean_dims;
+  for my $d (@$dims) {
+    barf('t_on_dims: axis indices must be non-negative integers')
+      unless defined($d) && !ref($d) && $d =~ /\A[0-9]+\z/;
+    my $idx = int($d);
+    barf("t_on_dims: duplicate axis index $idx")
+      if $seen{$idx}++;
+    push @clean_dims, $idx;
+  }
+
+  my $me = PDL::Transform->new;
+  $me->{name}   = 'on_dims([' . join(',', @clean_dims) . '], ' . $inner_t->{name} . ')';
+  $me->{idim}   = 0;
+  $me->{odim}   = 0;
+  $me->{params} = { dims => \@clean_dims, inner_t => $inner_t };
+  $me->{func}   = sub {
+    my ($in, $p) = @_;
+    return _apply_on_dims($in, $p->{dims}, $p->{inner_t}, 0);
+  };
+  $me->{inv} = defined($inner_t->{inv}) ? sub {
+    my ($in, $p) = @_;
+    return _apply_on_dims($in, $p->{dims}, $p->{inner_t}, 1);
+  } : undef;
+  return bless $me, 'PDL::Transform::OnDims';
+}
+
++======EOD_t_on_dims======
+
+pp_add_exported('t_map');
+pp_addpm(<<'+======EOD_t_map======');
+
+=head2 t_map
+
+=for usage
+
+  $t = t_map($coord_t, { pix => 1, method => 'linear' });
+  $out_img = $img->apply($t);
+
+=for ref
+
+Image/value-domain L<PDL::Transform> wrapping L</map>.
+
+C<t_map> wraps a coordinate transform C<$coord_t> and L</map> options
+into a first-class, composable, non-invertible (C<< inv => undef >>)
+value-domain transform whose C<apply> resamples pixel data via
+C<< $coord_t->map($img, ...) >>.  Option aliases are normalized via
+L<PDL::Options/iparse>, and C<idim>/C<odim> default to C<dims> (which
+defaults to C<< $coord_t->{odim} || $coord_t->{idim} || 2 >>).
+
+C<t_map> cannot be passed into C<< ->map() >> (directly or nested inside
+C<t_compose> or C<t_on_dims>).
+
+When two C<t_map> transforms are composed (C<$t2 x $t1>), they fuse
+into a single-pass resampling C<t_map($t2_coord x $t1_coord, %t2_opts)>
+only when C<< pix => 1 >> (autoscaling disabled), C<$t1> has no
+C<template>/C<match>, and both transforms have identical normalized
+options (excluding C<$t2>'s C<template>/C<match>).
+
+=cut
+
+{
+  package PDL::Transform::Map;
+  our @ISA = ('PDL::Transform');
+  *barf = \&PDL::Transform::barf;
+
+  sub _normalize_t_map_opts {
+    my ($coord_t, $raw_in) = @_;
+    my %raw = ref($raw_in) eq 'HASH' ? %$raw_in : ();
+
+    # Pre-map non-prefix aliases before PDL::Options::iparse
+    my %alias_map = (
+      nf           => 'pixel',
+      nofits       => 'pixel',
+      match        => 'template',
+      b            => 'boundary',
+      output_range => 'orange',
+      input_range  => 'irange',
+    );
+    my %mapped;
+    for my $k (keys %raw) {
+      my $lc = lc($k);
+      my $canon = exists($alias_map{$lc}) ? $alias_map{$lc} : $k;
+      $mapped{$canon} = $raw{$k};
+    }
+
+    my $default_dims = $coord_t->{odim} || $coord_t->{idim} || 2;
+    my %defaults = (
+      dims       => $default_dims,
+      template   => undef,
+      pixel      => 0,
+      method     => undef,
+      boundary   => 't',
+      rectify    => 1,
+      justify    => 0,
+      orange     => undef,
+      irange     => undef,
+      blur       => 1.0,
+      sv         => 1.0,
+      big        => 1.0,
+      photometry => 0,
+    );
+    my %norm = PDL::Options::iparse(\%defaults, \%mapped);
+    return \%norm;
+  }
+
+  sub _opt_val_equal {
+    my ($a, $b) = @_;
+    return 1 if !defined($a) && !defined($b);
+    return 0 if !defined($a) || !defined($b);
+    if (!ref($a) && !ref($b)) {
+      return ($a == $b) ? 1 : 0
+        if Scalar::Util::looks_like_number($a) && Scalar::Util::looks_like_number($b);
+      return ($a eq $b) ? 1 : 0;
+    }
+    if (ref($a) eq 'ARRAY' && ref($b) eq 'ARRAY') {
+      return 0 if @$a != @$b;
+      for my $i (0 .. $#$a) {
+        return 0 unless _opt_val_equal($a->[$i], $b->[$i]);
+      }
+      return 1;
+    }
+    if (UNIVERSAL::isa($a, 'PDL') && UNIVERSAL::isa($b, 'PDL')) {
+      return 0 if $a->ndims != $b->ndims;
+      my @da = $a->dims;
+      my @db = $b->dims;
+      for my $i (0 .. $#da) {
+        return 0 if $da[$i] != $db[$i];
+      }
+      return PDL::all($a == $b) ? 1 : 0;
+    }
+    return 0;
+  }
+
+  sub PDL::Transform::t_map {
+    my $coord_t = shift;
+    barf('t_map: first argument must be a PDL::Transform')
+      unless defined($coord_t) && UNIVERSAL::isa($coord_t, 'PDL::Transform');
+    barf('t_map: cannot nest t_map inside t_map coordinate transform')
+      if PDL::Transform::_contains_t_map($coord_t);
+
+    my $raw_opts = (@_ == 1 && ref($_[0]) eq 'HASH') ? $_[0] : { @_ };
+    my $opts = _normalize_t_map_opts($coord_t, $raw_opts);
+    my $dims = $opts->{dims};
+
+    my $me = PDL::Transform->new;
+    $me->{name}   = 'map(' . $coord_t->{name} . ')';
+    $me->{idim}   = $dims;
+    $me->{odim}   = $dims;
+    $me->{params} = {
+      coord_t => $coord_t,
+      opts    => $opts,
+    };
+    $me->{func} = sub {
+      my ($in, $p) = @_;
+      my %o = %{ $p->{opts} };
+      my $template = delete $o{template};
+      delete $o{dims};
+      my %map_opts;
+      for my $k (keys %o) {
+        next unless defined $o{$k};
+        $map_opts{$k} = $o{$k};
+      }
+      return defined($template)
+        ? $p->{coord_t}->map($in, $template, \%map_opts)
+        : $p->{coord_t}->map($in, \%map_opts);
+    };
+    $me->{inv} = undef;
+    return bless $me, __PACKAGE__;
+  }
+
+  sub try_fuse {
+    my ($self, $inner) = @_;
+    return undef unless UNIVERSAL::isa($inner, __PACKAGE__);
+    return undef if $self->{is_inverse} || $inner->{is_inverse};
+
+    my $o1 = $inner->{params}{opts};
+    my $o2 = $self->{params}{opts};
+    return undef unless $o1->{pixel} && $o2->{pixel};
+    return undef if defined $o1->{template};
+
+    for my $k (keys %$o2) {
+      next if $k eq 'template';
+      return undef unless _opt_val_equal($o1->{$k}, $o2->{$k});
+    }
+
+    my $fused_coord = $self->{params}{coord_t} x $inner->{params}{coord_t};
+    return PDL::Transform::t_map($fused_coord, { %$o2 });
+  }
+}
+
++======EOD_t_map======
 
 pp_done();

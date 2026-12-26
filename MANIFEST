@@ -275,6 +275,7 @@ t/tp-eq_pdl_clean.t
 t/tp-import_options.t
 t/tp-is_pdl.t
 t/transform.t
+t/transform_compose_fuse.t
 t/ufunc.t
 utils/address-pseudonymise
 utils/doc-pp
