@@ -101,16 +101,9 @@ SKIP:
         $x = startdata();
         writefraw($x,$name,{Header => $header});
         ok(-f $header, "writefraw should create the special header file when specified");
-	$c = eval { mapfraw($name,{Header => $header}) };
-        if ($@) {
-           diag("$@");
-           if ($@ =~ m/mmap not supported/) {
-              skip('no mmap support', 1);
-           }
-        }
-
+	$c = mapfraw($name,{Header => $header});
 	# test custom headers for mapfraw
-	is_pdl $x, $c, "mapfraw works with a specified header";
+	is_pdl $c, $x, "mapfraw works with a specified header";
 }
 
 done_testing;
