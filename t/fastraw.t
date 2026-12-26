@@ -86,8 +86,14 @@ SKIP:
   writefraw($x = startdata(),$name,{Header => $header});
   ok(-f $header, "writefraw should create the special header file when specified");
   # test custom headers for mapfraw
-  is_pdl mapfraw($name,{Header => $header}), $x, "mapfraw works with a specified header";
-  undef $x; cleanfiles();
+  is_pdl $c = mapfraw($name,{Header => $header}), $x, "mapfraw works with a specified header";
+  my $a0 = $c->address_data;
+  my $r  = $c->get_dataref;
+  require Config;
+  my $ptr_fmt = $Config::Config{ptrsize} == 8 ? 'Q' : 'L';
+  my $a1 = unpack $ptr_fmt, pack 'p', $$r; # where the string of the scalar is now
+  is $a1, $a0, 'mapped SV in same place after get_dataref';
+  undef $x; undef $c; cleanfiles();
 }
 
 done_testing;

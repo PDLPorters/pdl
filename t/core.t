@@ -64,6 +64,15 @@ my $refcount = $p3->datasv_refcount; # varies on some Perls
 is $p3->nbytes, 50;
 undef $datasv_ref;
 is $p3->datasv_refcount, $refcount - 1;
+my $buf = pack 's*', 0 .. 19;                    # 20 shorts, 40 bytes
+substr($buf, 0, 2) = pack 's', 0;                # so that the string is not copy-on-write
+my $x = PDL->new_around_datasv(0 + \$buf, 8);    # a view that starts at the 5th short
+$x->set_datatype(short->enum);
+$x->setdims([10]);
+$x->set_donttouchdata(20);
+my $before = $x->copy;
+$x->get_dataref;
+is_pdl $x->copy, $before, 'get_dataref no change new_around_datasv-ed pdl';
 }
 
 {

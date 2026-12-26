@@ -383,27 +383,27 @@ trans_children(self)
 
 INCLUDE_COMMAND: $^X -e "require q{./Core/Dev.pm}; PDL::Core::Dev::generate_core_flags()"
 
-IV
+UV
 address(self)
   pdl *self;
   CODE:
-    RETVAL = PTR2IV(self);
+    RETVAL = PTR2UV(self);
   OUTPUT:
     RETVAL
 
-IV
+UV
 address_data(self)
   pdl *self;
 CODE:
-  RETVAL = PTR2IV(self->data);
+  RETVAL = PTR2UV(self->data);
 OUTPUT:
   RETVAL
 
-IV
+UV
 address_datasv(p)
   pdl *p
 CODE:
-  RETVAL = PTR2IV(p->datasv);
+  RETVAL = PTR2UV(p->datasv);
 OUTPUT:
   RETVAL
 
@@ -1141,10 +1141,12 @@ get_dataref(self)
 CODE:
   PDLDEBUG_f(printf("get_dataref %p\n", self));
   pdl_barf_if_error(pdl_make_physical(self));
-  char was_useheap = 0,
-    will_useheap = 1;
-  if (!self->datasv) PDLDEBUG_f(printf("get_dataref no datasv\n"));
-  pdl__data_heapchange(self, self->data, self->nbytes, self->nbytes, was_useheap, will_useheap, 0, 1);
+  if (!self->datasv) {
+    char was_useheap = 0,
+      will_useheap = 1;
+    PDLDEBUG_f(printf("get_dataref no datasv\n"));
+    pdl__data_heapchange(self, self->data, self->nbytes, self->nbytes, was_useheap, will_useheap, 0, 1);
+  }
   RETVAL = newRV(self->datasv);
   PDLDEBUG_f(printf("get_dataref end: "); pdl_dump(self));
 OUTPUT:
