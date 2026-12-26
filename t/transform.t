@@ -378,4 +378,54 @@ test_carto(t_vertical(), $small_slice, pdl('
 '));
 }
 
+{
+# Test built-in PDL::Transform::Linear::try_fuse() in t_compose()
+my $t1 = t_linear({ scale => [2, 3], pre => [-1, 4], post => [0.5, -1.5] });
+my $t2 = t_linear({ rot => 30, pre => [2, -1], post => [3, 5] });
+my $fused = t_compose($t2, $t1);
+isa_ok $fused, 'PDL::Transform::Linear', 'two t_linear transforms fuse into a single PDL::Transform::Linear';
+my $pts = pdl([1, 2], [-3, 4], [0, -5]);
+is_pdl $fused->apply($pts), $t2->apply($t1->apply($pts)), 'fused t_linear apply matches sequential composition';
+is_pdl $fused->invert($fused->apply($pts)), $pts, 'fused t_linear invert round-trips';
+
+my $s = t_scale([2, 3]);
+my $o = t_offset([1, -2]);
+my $so = t_compose($s, $o);
+isa_ok $so, 'PDL::Transform::Linear', 't_scale o t_offset fuses into a single PDL::Transform::Linear';
+is_pdl $so->apply($pts), $s->apply($o->apply($pts)), 'fused t_scale o t_offset matches sequential apply';
+
+my $nf = t_code(sub { $_[0] + 10 });
+my $mixed = t_compose($s, $o, $nf);
+isa_ok $mixed, 'PDL::Transform::Composition', 'mixed composition with non-fusable transform stays PDL::Transform::Composition';
+is scalar(@{$mixed->{params}{clist}}), 2, 'adjacent linear pair collapsed inside 3-element composition';
+is $mixed->{name}, $mixed->{params}{clist}[0]{name} . ' o ' . $mixed->{params}{clist}[1]{name}, 'composition name reflects post-fusion clist';
+is_pdl $mixed->apply($pts), $s->apply($o->apply($nf->apply($pts))), 'mixed fused composition applies in mathematical order';
+
+# Non-square, matmul-compatible fusion (3D -> 2D -> 4D) with non-zero pre and post on both
+my $m_in  = pdl([1, 2], [3, -1], [0.5, 4]);                      # (2, 3): 3D -> 2D
+my $m_out = pdl([1, 0, -2, 3], [0.5, 2, 1, -1]);                 # (4, 2): 2D -> 4D
+my $t_in  = t_linear({ matrix => $m_in,  pre => [1, -2, 0.5], post => [3, -1] });
+my $t_out = t_linear({ matrix => $m_out, pre => [-0.5, 2],    post => [1, 2, -3, 4] });
+is $t_in->{idim}, 3, 'non-square t_linear idim matches matrix dim(1)';
+is $t_in->{odim}, 2, 'non-square t_linear odim matches matrix dim(0)';
+ok !defined($t_in->{inv}), 'non-square t_linear has no inverse';
+my $rect_fused = t_compose($t_out, $t_in);
+isa_ok $rect_fused, 'PDL::Transform::Linear', 'non-square matmul-compatible t_linear pair fuses into PDL::Transform::Linear';
+is $rect_fused->{idim}, 3, 'fused non-square t_linear has inner idim';
+is $rect_fused->{odim}, 4, 'fused non-square t_linear has outer odim';
+my $pts3 = pdl([1, 2, 3], [-2, 0.5, 4]);
+is_pdl $rect_fused->apply($pts3), $t_out->apply($t_in->apply($pts3)), 'fused non-square t_linear with pre/post matches sequential apply';
+
+# Dimensionally incompatible pair (inner odim=2 != outer idim=3) must not fuse
+my $incompat_rect = t_compose($t_in, $t_in);
+isa_ok $incompat_rect, 'PDL::Transform::Composition', 'matmul-incompatible non-square t_linear pair does not fuse';
+is scalar(@{$incompat_rect->{params}{clist}}), 2, 'incompatible non-square pair keeps both transforms in clist';
+
+# Dimensionally incompatible square pair (2D o 3D) must not fuse
+my $t3d = t_linear({ scale => [2, 3, 4], pre => [1, -1, 2], post => [0.5, 1.5, -0.5] });
+my $incompat = t_compose($t2, $t3d);
+isa_ok $incompat, 'PDL::Transform::Composition', 'matmul-incompatible t_linear pair (2D o 3D) does not fuse';
+is scalar(@{$incompat->{params}{clist}}), 2, 'incompatible pair keeps both transforms in clist';
+}
+
 done_testing;
