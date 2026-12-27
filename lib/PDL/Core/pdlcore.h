@@ -25,12 +25,13 @@
 
 #include <stdint.h>
 
+#define PDL_IS_DTYPE_VALID(t) (t >= 0 && t < PDL_NTYPES)
 #ifdef PDL_IN_CORE
 #define PDL_CORE_(func) pdl_##func
-#define PDL_TYPENAME(t) (!PDL.type_names ? "ERROR: type_names not set" : (t < 0 || t >= PDL_NTYPES) ? "INVALID" : PDL.type_names[t])
+#define PDL_TYPENAME(t) (!PDL.type_names ? "ERROR: type_names not set" : !PDL_IS_DTYPE_VALID(t) ? "INVALID" : PDL.type_names[t])
 #else
 #define PDL_CORE_(func) PDL->func
-#define PDL_TYPENAME(t) (!PDL->type_names ? "ERROR: type_names not set" : (t < 0 || t >= PDL_NTYPES) ? "INVALID" : PDL->type_names[t])
+#define PDL_TYPENAME(t) (!PDL->type_names ? "ERROR: type_names not set" : !PDL_IS_DTYPE_VALID(t) ? "INVALID" : PDL->type_names[t])
 #endif
 
 #define PDL_RECURSE_CHECK(var) \

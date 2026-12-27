@@ -19,6 +19,7 @@
 - fix PDL::Doc parsing "=head2 func1(), func2($x, $y)" (#580) - thanks @goosh-gh
 - fix get_dataref breakage (#581) - thanks @goosh-gh
 - address* methods now return UV not IV (#581)
+- add PDL_IS_DTYPE_VALID macro
 
 2.106 2026-08-19
 - mkgen can now extract .pod.PL, PDL::Index is now created from such
