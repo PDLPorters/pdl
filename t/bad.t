@@ -639,4 +639,22 @@ subtest "badvalue propagated to different-typed child not break them" => sub {
   is $@, '', 'badval propagate to different-typed child not break it';
 };
 
+subtest "axis values from input with badflag set" => sub {
+  my $withbad = pdl '[1 BAD 3; 4 5 BAD]';
+  my %expected = (
+    sequence => pdl('[0 1 2; 3 4 5]'),
+    xvals => pdl('[0 1 2; 0 1 2]'),
+    yvals => pdl('[0 0 0; 1 1 1]'),
+  );
+  for my $method (sort keys %expected) {
+    my $got;
+    warning_is { $got = $withbad->$method } undef, "$method: no warning";
+    is_pdl $got, $expected{$method}, "$method: right values";
+  }
+  ok !pdl('1 BAD 3')->$_->badflag, "$_: 1-D output badflag off" for qw(sequence xvals);
+  my $parent = $withbad->copy;
+  $parent->slice(',(0)')->inplace->xvals;
+  is_pdl $parent, pdl('[0 1 2; 4 5 BAD]'), 'in-place on slice leaves bad values elsewhere in parent';
+};
+
 done_testing;
