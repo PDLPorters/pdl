@@ -2072,19 +2072,30 @@ sub compose {
       $me->{name} .= " o ".$f->{name};
     }
   }
-  # Adjacent-pair fusion: allow compatible transforms in the composition
-  # list (in mathematical order: $outer o $inner) to fuse via try_fuse().
+  # Stack-based adjacent-pair fusion: allow compatible transforms in the
+  # composition list (in mathematical order: $outer o $inner, where $inner
+  # is applied first and $outer second) to fuse via $outer->try_fuse($inner).
   if (@clist > 1) {
-    my @fused = $clist[0];
-    for my $i (1 .. $#clist) {
-      my ($outer, $inner) = ($fused[-1], $clist[$i]);
-      push(@fused, $inner), next
-        unless $outer->can('try_fuse') and defined(my $merged = $outer->try_fuse($inner));
-      $fused[-1] = $merged;
+    my @fused;
+    for my $next (@clist) {
+      push @fused, $next;
+      while (@fused >= 2) {
+        my ($outer, $inner) = @fused[-2, -1];
+        last unless $outer->can('try_fuse');
+        my $merged = $outer->try_fuse($inner);
+        last unless defined $merged;
+        splice @fused, -2, 2, $merged;
+      }
     }
     @clist = @fused;
   }
   return $clist[0] if @clist == 1;
+  $me->{idim} = 0;
+  $me->{odim} = 0;
+  for my $f (@clist) {
+    $me->{idim} = $f->{idim} if $f->{idim} > $me->{idim};
+    $me->{odim} = $f->{odim} if $f->{odim} > $me->{odim};
+  }
   $me->{name} = join(' o ', map { $_->{name} } @clist);
   $me->{otype} = $funcs[0]->{otype};
   $me->{ounit} = $funcs[0]->{ounit};
@@ -2782,25 +2793,101 @@ sub new {
   return $me;
 }
 
+sub _meta_compatible {
+  my ($out_meta, $in_meta) = @_;
+  return 1 if !defined($out_meta) || !defined($in_meta);
+  if (!ref($out_meta) && !ref($in_meta)) {
+    return ($out_meta eq '' || $in_meta eq '' || $out_meta eq $in_meta) ? 1 : 0;
+  }
+  if (ref($out_meta) eq 'ARRAY' && ref($in_meta) eq 'ARRAY') {
+    return 1 if !@$out_meta || !@$in_meta;
+    return 0 if @$out_meta != @$in_meta;
+    for my $i (0 .. $#$out_meta) {
+      my ($a, $b) = ($out_meta->[$i], $in_meta->[$i]);
+      next if !defined($a) || $a eq '' || !defined($b) || $b eq '';
+      return 0 if $a ne $b;
+    }
+    return 1;
+  }
+  return 0;
+}
+
 sub try_fuse {
   my ($self, $inner) = @_;
   return undef unless ref($inner) eq __PACKAGE__;
   return undef if $self->{is_inverse} || $inner->{is_inverse};
-  return undef unless $self->{idim} == $inner->{odim};
-  my $m1   = $inner->{params}{matrix};
-  my $m2   = $self->{params}{matrix};
-  my $pre1 = $inner->{params}{pre};
-  my $mid  = PDL->zeroes($self->{idim}) + $inner->{params}{post} + $self->{params}{pre};
-  my $post = ($mid x $m2)->clump(-1) + $self->{params}{post};
-  return __PACKAGE__->new({
-    matrix => ($m1 x $m2)->sever,
-    pre    => $pre1->copy,
-    post   => $post->sever,
-    itype  => $inner->{itype},
-    iunit  => $inner->{iunit},
-    otype  => $self->{otype},
-    ounit  => $self->{ounit},
-  });
+
+  my $idim1 = $inner->{idim} || 0;
+  my $odim1 = $inner->{odim} || 0;
+  my $idim2 = $self->{idim}  || 0;
+  my $odim2 = $self->{odim}  || 0;
+  return undef if $odim1 && $idim2 && $odim1 != $idim2;
+
+  return undef unless _meta_compatible($inner->{ounit}, $self->{iunit});
+  return undef unless _meta_compatible($inner->{otype}, $self->{itype});
+
+  my $idim = $idim1 || $idim2;
+  my $odim = $odim2 || $odim1;
+
+  my $m1 = $inner->{params}{matrix};
+  my $m2 = $self->{params}{matrix};
+  my $m;
+  if (defined($m1) && defined($m2)) {
+    my $p1 = UNIVERSAL::isa($m1, 'PDL') ? $m1 : PDL->pdl($m1);
+    my $p2 = UNIVERSAL::isa($m2, 'PDL') ? $m2 : PDL->pdl($m2);
+    $m = ($p1->ndims < 2 || $p2->ndims < 2)
+      ? ($p1 * $p2)->sever
+      : ($p1 x $p2)->sever;
+  } elsif (defined $m1) {
+    $m = UNIVERSAL::isa($m1, 'PDL') ? $m1->copy : PDL->pdl($m1);
+  } elsif (defined $m2) {
+    $m = UNIVERSAL::isa($m2, 'PDL') ? $m2->copy : PDL->pdl($m2);
+  }
+
+  my $pre1  = defined($inner->{params}{pre})  ? $inner->{params}{pre}  : 0;
+  my $post1 = defined($inner->{params}{post}) ? $inner->{params}{post} : 0;
+  my $pre2  = defined($self->{params}{pre})   ? $self->{params}{pre}   : 0;
+  my $post2 = defined($self->{params}{post})  ? $self->{params}{post}  : 0;
+
+  my $mid = $post1 + $pre2;
+  my $mid_m2;
+  if (!defined $m2) {
+    $mid_m2 = $mid;
+  } else {
+    my $p2 = UNIVERSAL::isa($m2, 'PDL') ? $m2 : PDL->pdl($m2);
+    if ($p2->ndims < 2) {
+      $mid_m2 = $mid * $p2;
+    } else {
+      my $mid_vec = PDL->zeroes($p2->dim(1)) + $mid;
+      $mid_m2 = ($mid_vec x $p2)->clump(-1);
+    }
+  }
+  my $post = $mid_m2 + $post2;
+
+  my %args = (
+    pre   => UNIVERSAL::isa($pre1, 'PDL') ? $pre1->copy : $pre1,
+    post  => UNIVERSAL::isa($post, 'PDL') ? $post->sever : $post,
+    itype => $inner->{itype},
+    iunit => $inner->{iunit},
+    otype => $self->{otype},
+    ounit => $self->{ounit},
+  );
+  if (defined $m) {
+    $args{matrix} = $m;
+  } elsif ($idim) {
+    $args{dims} = $idim;
+  }
+
+  my $fused = __PACKAGE__->new(\%args);
+  $fused->{idim} = $idim;
+  $fused->{odim} = $odim;
+  $fused->{params}{idim} = $idim;
+  $fused->{params}{odim} = $odim;
+  if (!defined($inner->{inv}) || !defined($self->{inv}) || $idim != $odim) {
+    $fused->{inv} = undef;
+    delete $fused->{params}{inverse};
+  }
+  return $fused;
 }
 
 sub stringify {
