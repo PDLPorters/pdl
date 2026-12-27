@@ -1,0 +1,147 @@
+=head1 NAME
+
+PDL::Guide::Migration::IDL - A guide for IDL users.
+
+=head1 INTRODUCTION
+
+If you use Interactive Data Language (IDL), this guide highlights the
+core differences between IDL and L<PDL> so you can carry idioms over easily.
+For a general tutorial, see L<PDL::QuickStart>.
+
+=head1 PERL FOUNDATION AND SYNTAX
+
+IDL distinguishes sharply between procedures (statements) and functions
+(expressions). In Perl/PDL, almost every construct evaluates to a value,
+and methods can be chained into pipelines using C<< -> >>:
+
+  $out = $img->clip(-1, 1)->acos->pow(2)->sin;
+
+Statements end with C<;> rather than newlines, and blocks use C<{ ... }>
+instead of C<BEGIN ... END>.
+
+=head2 Interactive Shell and Scripts
+
+Run C<perldl> (or C<pdl>) for an interactive prompt (C<pdl>>). Unlike
+IDL's C<.run> requirement for multiline blocks, C<perldl> tracks open
+braces and quotes automatically.
+
+Standalone scripts require explicit imports and lexical scoping:
+
+  use strict;
+  use warnings;
+  use PDL;
+  use PDL::NiceSlice;
+
+Unlike IDL subroutines - where variables are local by default unless
+placed in a C<COMMON> block - Perl variables default to package scope
+unless declared with C<my>.
+
+=head1 VARIABLES, SIGILS, AND DATAFLOW
+
+Perl separates namespaces with sigils: C<$> for scalars (including
+ndarrays), C<@> for heterogeneous Perl lists, and C<%> for hashes.
+An ndarray is a typed C-backed array object stored inside a Perl scalar.
+
+=head2 Creation and Indexing
+
+Both IDL and PDL use 0-based, column-major C<(x, y)> indexing - unlike
+MATLAB or Python - so the first index varies fastest in memory:
+
+  # IDL                              # PDL
+  u = INDGEN(5)                      $u = sequence(long, 5);
+  v = FINDGEN(4, 3)                  $v = sequence(float, 4, 3);
+  sub = v[1:2, 0:1]                  $sub = $v(1:2, 0:1);
+
+Note that C<sequence(5)> defaults to C<double> in PDL, whereas IDL's
+C<INDGEN(5)> produces 16-bit integers (or 32-bit under C<COMPILE_OPT idl2>).
+
+=head2 Assignment (C<=> vs. C<.=>) and In-Place Mutation
+
+In IDL, C<B = A> copies array data. In PDL, C<$b = $a> copies only the
+reference so both point to the same underlying ndarray; use C<< $a->copy >>
+for an independent duplicate, or C<->sever> to detach a slice.
+
+To write values into an existing ndarray or slice (dataflow), use C<.=>:
+
+  # IDL: v[1:2, 0:1] = 0
+  $v(1:2, 0:1) .= 0;
+
+Where IDL uses C<TEMPORARY(x)> to avoid extra allocations (undefining C<x>
+as a side effect), PDL sets a one-shot C<inplace> flag on the operand
+without destroying the variable:
+
+  $v->inplace->sqrt;
+
+=head2 Bad Values and Metadata Headers
+
+PDL supports out-of-band C<BAD> values across all numeric types - including
+integers - rather than relying on floating-point C<NaN> or sentinel masks.
+
+Each ndarray can also carry an attached metadata hash ref via C<hdr>
+(general hash) or C<fhdr> (case-insensitive FITS-style header), removing
+the need to pass separate header structures alongside image arrays.
+
+=head1 OPERATORS AND AGGREGATION
+
+=over 4
+
+=item *
+
+B<Matrix vs. Elementwise Multiplication:> PDL uses C<*> for elementwise
+multiplication and C<x> for matrix multiplication (corresponding to IDL's
+C<#> / C<##> conventions; note 1-D ndarrays act as row vectors).
+
+=item *
+
+B<Reductions:> Short names reduce an entire ndarray (C<sum>, C<avg>,
+C<min>, C<max>), while long names reduce along the 0th dimension
+(C<sumover>, C<average>, C<minimum>, C<maximum>).
+
+=item *
+
+B<Boolean Context:> Multi-element ndarrays cannot be evaluated directly
+in scalar C<if (...)> tests (use C<all> or C<any>). For single-element
+ndarrays, any non-zero value is true - unlike IDL, where even integers
+evaluate as false.
+
+=back
+
+=head1 STRUCTURES, FILE I/O, AND PLOTTING
+
+=over 4
+
+=item *
+
+B<Structures vs. Hashes:> Perl hashes (C<%meta>) replace IDL structures
+without requiring schema recreation when adding new keys dynamically
+(C<$meta{NEW_KEY} = 1;>).
+
+=item *
+
+B<FITS and Image I/O:> Use C<rpic>/C<wpic> or L<PDL::IO::FITS>
+(C<rfits>/C<wfits>) for FITS and standard image formats, L<PDL::IO::Misc>
+(C<rcols>) for ASCII columns, and L<PDL::IO::IDL> to read/write
+IDL C<.sav> files. L<PDL::IO::FlexRaw> can be used to save several
+ndarrays into a single file.
+
+=item *
+
+B<Memory-mapping:> An analogu of IDL's C<ASSOC()> is
+L<PDL::IO::FlexRaw/mapfraw> for memory-mapping data from disk files.
+A difference is that the PDL ndarray when changed will directly and
+immediately affect the data on disk.
+
+=item *
+
+B<Plotting:> Use L<PDL::Graphics::Simple> for backend-agnostic 2D plots,
+L<PDL::Graphics::Gnuplot> for publication 2D/3D plots, and
+L<PDL::Graphics::TriD> for interactive OpenGL 3D visualisation.
+
+=back
+
+=head1 SEE ALSO
+
+L<PDL::QuickStart>, L<PDL::Indexing>, L<PDL::Broadcasting>,
+L<PDL::NiceSlice>, L<PDL::BadValues>, L<PDL::PP>
+
+=cut
