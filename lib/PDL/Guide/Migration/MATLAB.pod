@@ -201,7 +201,7 @@ Use the "pdl" constructor to create a new I<ndarray>.
   Matrix of ones      ones(5)      ones 5,5
   Matrix of zeros     zeros(5)     zeros 5,5
   Random matrix       rand(5)      random 5,5
-  Linear vector       1:5          sequence 5
+  Linear vector       1:5          sequence(5) + 1
 
 Notice that in PDL the parenthesis in a function call are often optional.
 It is important to keep an eye out for possible ambiguities. For example:
@@ -483,7 +483,7 @@ is most familiar to MATLAB users:
   ------              ------
   for i = 1:10        for $i (1..10) {
       disp(i)             print $i
-  endfor              }
+  end                 }
 
 =over 5
 
@@ -615,7 +615,7 @@ PDL's syntax for declaring functions differs significantly from MATLAB's.
   ------                          ------
   function retval = foo(x,y)      sub foo {
       retval = x.**2 + x.*y           my ($x, $y) = @_;
-  endfunction                         return $x**2 + $x*$y;
+  end                                 return $x**2 + $x*$y;
                                   }
 
 Don't be intimidated by all the new syntax. Here is a quick run through
@@ -716,7 +716,7 @@ Perl hashes are similar to MATLAB's structure arrays:
 
   MATLAB
   ------
-  >> drink = struct('type', 'coke', 'size', 'large', 'myarray', {1,2,3})
+  >> drink = struct('type', 'coke', 'size', 'large', 'myarray', {{1,2,3}})
   >> drink.type = 'sprite'
   >> drink.price = 12          % Add new field to structure array.
 
@@ -774,7 +774,7 @@ B<Level>: Advanced
 
 PDL's Pre-Processor is one of PDL's most powerful features. You
 write a function definition in special markup and the pre-processor
-generates real C code which can be compiled. With PDL:PP
+generates real C code which can be compiled. With PDL::PP
 you get the full speed of native C code without having to deal with
 the full complexity of the C language.
 
@@ -846,11 +846,11 @@ a graphical system modeler and simulator similar to Simulink.
 
 In MATLAB, the C<repmat> function works like so:
 
-  > A = reshape(0:5, 3, 2)' # similar to PDL::sequence(3, 2)
+  > A = reshape(0:5, 3, 2)'     % similar to PDL::sequence(3, 2)
   ans =
      0   1   2
      3   4   5
-  > repmat(A, 2, 3) # double rows, triple columns
+  > repmat(A, 2, 3)             % double rows, triple columns
   ans =
      0   1   2   0   1   2   0   1   2
      3   4   5   3   4   5   3   4   5
@@ -893,7 +893,6 @@ the possible paths.
 
 Both the MATLAB solution and the PDL solution use vectorisation, so
 hopefully this is a useful comparison. The MATLAB version started with
-the code in
 L<code by Giorgos Dim|https://uk.mathworks.com/matlabcentral/fileexchange/67503-floyd-warshall-vectorized>,
 but modified as that code produces an incorrect path matrix.
 
@@ -928,9 +927,9 @@ to above. The C<.=> is the PDL syntax for updating an ndarray.
 To capture the shortest-path "next vertex" matrix as well:
 
   use PDL::Lite;
-  my $d = $we->copy->inplace;
+  my $d = $we->copy;
   $d->diagonal(0, 1) .= 0;
-  my $suc = $we->copy->inplace;
+  my $suc = $we->copy;
   my $adjacent_coords = PDL::whichND($we->isfinite);
   $suc->indexND($adjacent_coords) .= $adjacent_coords->slice(0)->flat;
   $suc->diagonal(0, 1) .= PDL::Basic::sequence($d->dim(0));
@@ -938,7 +937,7 @@ To capture the shortest-path "next vertex" matrix as well:
     my $d_copy = $d->copy;
     $d .= $d->hclip($d->mslice('X', $k) + $d->mslice($k, 'X'));
     my $coords = PDL::whichND($d < $d_copy);
-    my $from_coords = $coords->copy->inplace;
+    my $from_coords = $coords->copy;
     $from_coords->slice(0) .= $k;
     $suc->indexND($coords) .= $suc->indexND($from_coords);
   }
@@ -973,9 +972,8 @@ The path vertices-capturing as well:
     end
   end
 
-By comparison, the lack of "broadcasting" means that to update the diagonal
-requires a for-loop, which in the sphere of vectorised calculations is
-a bad thing. The calculations of coordinates are complicated by the
+In MATLAB, updating the diagonal in a vectorised way is possible.
+The calculations of coordinates are complicated by the
 1-based counting.
 
 =head1 COPYRIGHT
