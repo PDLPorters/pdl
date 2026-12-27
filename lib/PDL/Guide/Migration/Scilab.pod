@@ -57,7 +57,7 @@ language. To exit the shell, type C<exit>, just like Scilab.
 
 =head2 Writing PDL programs
 
-One popular IDE for Perl is called Padre (L<http://padre.perlide.org>).
+One popular IDE for Perl is called Padre (L<https://padre.perlide.org>).
 It is cross platform and easy to use.
 
 Whenever you write a stand-alone PDL program (i.e. outside the
@@ -77,9 +77,9 @@ Save this file as C<myprogram.pl> and run it with:
 
   perl myprogram.pl
 
-=head2 New: Flexible syntax
+=head2 Flexible syntax
 
-In very recent versions of PDL (version 2.4.7 or later) there is
+There is
 a flexible matrix syntax that can look extremely similar to Scilab:
 
 1) Use a ';' to delimit rows:
@@ -190,7 +190,7 @@ Use the "pdl" constructor to create a new I<ndarray>.
   Matrix of ones      ones(5,5)    ones 5,5
   Matrix of zeros     zeros(5,5)   zeros 5,5
   Random matrix       rand(5,5)    random 5,5
-  Linear vector       1:5          sequence 5
+  Linear vector       1:5          sequence(5) + 1
 
 Notice that in PDL the parenthesis in a function call are often optional.
 It is important to keep an eye out for possible ambiguities. For example:
@@ -303,7 +303,7 @@ are two important differences:
 
 When you write a stand-alone PDL program you have
 to include the L<PDL::NiceSlice> module. See the
-previous section "B<MODULES FOR SCILAB USERS>" for more information.
+previous section "B<A MODULE FOR SCILAB USERS>" for more information.
 
   use PDL;             # Import main PDL module.
   use PDL::NiceSlice;  # Nice syntax for slicing.
@@ -660,7 +660,7 @@ structure that can contain any data type.
   @array = ( 1, 12, "hello" , zeros(3,3), [ 1, 2 ] )
 
 
-Notice that Perl array's start with the "@" prefix instead of the "$" used by
+Notice that Perl arrays start with the "@" prefix instead of the "$" used by
 ndarrays.
 
 I<To learn about Perl arrays, please go to L<http://perldoc.perl.org/perldata.html>
@@ -732,7 +732,7 @@ B<Level>: Advanced
 
 PDL's Pre-Processor is one of PDL's most powerful features. You
 write a function definition in special markup and the pre-processor
-generates real C code which can be compiled. With PDL:PP
+generates real C code which can be compiled. With PDL::PP
 you get the full speed of native C code without having to deal with
 the full complexity of the C language.
 
@@ -743,7 +743,7 @@ the full complexity of the C language.
 =head2 Plotting
 
 PDL has full-featured plotting abilities. Unlike Scilab, PDL relies more on
-third-party libraries (pgplot and PLplot) for its 2D plotting features.
+third-party libraries (Gnuplot and PLplot) for its 2D plotting features.
 Its 3D plotting and graphics uses OpenGL for performance and portability.
 PDL has three main plotting modules:
 
@@ -751,11 +751,18 @@ PDL has three main plotting modules:
 
 =item L<PDL::Graphics::Simple>
 
-B<Best for>: Plotting 2D functions and data sets.
+B<Best for>: Plotting 2D functions and data sets with minimal setup.
 
-Provides a simple library for line graphics
-and image display, giving a uniform plotting interface to PGPLOT, PLplot,
-Gnuplot, and Prima.
+Provides a unified plotting interface across multiple backends
+(L<PDL::Graphics::Gnuplot>, L<PDL::Graphics::PGPLOT>,
+L<PDL::Graphics::PLplot>, and L<PDL::Graphics::Prima>).
+
+=item L<PDL::Graphics::Gnuplot>
+
+B<Best for>: Publication-quality 2D and 3D scientific plots.
+
+Interfaces with Gnuplot, a widely available open-source plotting utility
+supported across Linux, macOS, Windows, and other Unix-like platforms.
 
 =item L<PDL::Graphics::PLplot>
 
@@ -765,7 +772,7 @@ This is an interface to the PLplot plotting library. PLplot
 is a modern, open source library for making scientific plots.
 It supports plots of both 2D and 3D data sets. PLplot is best
 supported for unix/linux/macosx platforms. It has an active
-developers community and support for win32 platforms is improving.
+developers community.
 
 =item L<PDL::Graphics::TriD>
 
