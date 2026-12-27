@@ -53,7 +53,7 @@ This can be prevented by C<sever>ing the child.
 PDL follows a C-like memory layout where the B<0-th> (first) dimension is
 the "fastest" in memory.
 
-  # NumPy: a(rows, cols) -> cols are contiguous
+  # NumPy: a[rows, cols] -> cols are contiguous
   # PDL:   $a(cols, rows) -> cols are contiguous
 
 Both systems store rows contiguously in memory, but they label the
@@ -110,7 +110,7 @@ variables directly in parentheses.
 
   # NumPy                          # PDL
   res = a + b                      $res = $a + $b;
-  res = np.dot(a, b)               $res = $a x $b;
+  res = np.dot(a, b)               $res = inner($a, $b);
   res = a.sum(axis=0)              $res = $a->sumover;
 
 =head2 In-place Operations (Memory Efficiency)
