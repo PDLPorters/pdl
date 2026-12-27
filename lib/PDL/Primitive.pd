@@ -1539,8 +1539,12 @@ EOD
 pp_def('axisvalues',
   Pars => 'i(n); [o]a(n)',
   Inplace => 1,
+  HandleBad => 1,
   Code => pp_line_numbers(__LINE__, <<'EOF'),
-loop(n) %{ $a() = n; %}
+broadcastloop %{
+  loop(n) %{ $a() = n; %}
+%}
+$PDLSTATESETGOOD(a);
 EOF
   GenericTypes => [ppdefs_all],
   Doc => undef,
