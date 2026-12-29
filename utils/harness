@@ -43,7 +43,7 @@ die "Usage: $0 destroot [singledemo]" unless defined $destroot && -d $destroot;
 my $single_demo = shift;
 my @infos = map [PDL::Demos->info($_)],
   'pdl', sort grep $_ ne 'pdl', $single_demo || PDL::Demos->keywords;
-@infos = grep $_->[0] eq 'pdl' || $_->[1] =~ /Simple|GSL/, @infos;
+@infos = grep $_->[0] eq 'pdl' || $_->[1] =~ /Simple|GSL|Quadratic/, @infos;
 
 my @this_output;
 sub do_output { push @this_output, map "$_", @_; }
