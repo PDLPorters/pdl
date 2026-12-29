@@ -36,23 +36,26 @@ void ppcp(PDL_Byte *dst, PDL_Byte *src, int len)
 }
 EOF
 
-    'tests.pd' => "#line ".(__LINE__+1)." \"t/01-pptest.t\"\n" . <<'EOF',
+    'tests.pd' => "#line ".(__LINE__+1)." \"t/01-pptest.t\"\n" . <<'EOPPTEST',
 # make sure the deprecation mechanism throws warnings
 pp_deprecate_module( infavor => "PDL::Test::Fancy" );
 our $VERSION = '0.01'; # so the Makefile.PL's VERSION_FROM picks it up
 pp_setversion(qq{'0.01'}); # this doesn't use $VERSION only to check a bug is fixed
 pp_add_macros(SUCC => sub { "($_[0] + 1)" });
 
-pp_addhdr('
+pp_addhdr(pp_line_numbers(__LINE__, <<'EOF'),
 void ppcp(PDL_Byte *dst, PDL_Byte *src, int len);
-');
+EOF
+);
 
 # test the $P vaffine behaviour
 # when 'phys' flag is in.
 pp_def('foop',
 	Pars => 'byte [phys]a1(n); byte [o,phys]b(n)',
 	GenericTypes => [B],
-	Code => 'ppcp($P(b),$P(a1),$SIZE(n));',
+	Code => pp_line_numbers(__LINE__, <<'EOF'),
+ppcp($P(b),$P(a1),$SIZE(n));
+EOF
 	Doc      => '
 
 =for ref
@@ -67,7 +70,9 @@ Sample standard deviation.
 pp_def('foop1',
 	Pars => 'byte a1(z); byte [o,phys]b(n)',
 	GenericTypes => [B],
-	Code => 'ppcp($P(b),$P(a1),$SIZE(n));',
+	Code => pp_line_numbers(__LINE__, <<'EOF'),
+ppcp($P(b),$P(a1),$SIZE(n));
+EOF
 );
 
 # float qualifier
@@ -76,9 +81,11 @@ pp_def(
 	'fsumover',
 	Pars => 'a1(n); float [o]b();',
 	GenericTypes => ['D'],
-	Code => 'PDL_Float tmp = 0;
-	 loop(n) %{ tmp += $a1(); %}
-	 $b() = tmp;'
+	Code => pp_line_numbers(__LINE__, <<'EOF'),
+PDL_Float tmp = 0;
+loop(n) %{ tmp += $a1(); %}
+$b() = tmp;
+EOF
 );
 
 # test GENERIC with type+ qualifier
@@ -86,21 +93,27 @@ pp_def(
 	'nsumover',
 	Pars => 'a(n); int+ [o]b();',
 	GenericTypes => [qw(B S U L F D)],
-	Code => '$GENERIC(b) tmp = 0;
-	 loop(n) %{ tmp += $a(); %}
-	 $b() = tmp;'
+	Code => pp_line_numbers(__LINE__, <<'EOF'),
+$GENERIC(b) tmp = 0;
+loop(n) %{ tmp += $a(); %}
+$b() = tmp;
+EOF
 );
 
 pp_def("gelsd",
         Pars => '[io,phys]A(m,n); [io,phys]B(p,q); [phys]rcond(); [o,phys]s(r=CALC(PDLMIN($SIZE(m),$SIZE(n)))); int [o,phys]rank();int [o,phys]info()',
         GenericTypes => ['F'],
-        Code => '$CROAK("croaking");'
+        Code => pp_line_numbers(__LINE__, <<'EOF'),
+$CROAK("croaking");
+EOF
 );
 
 pp_def('succ',
   Pars => 'a(); [o] b()',
   GenericTypes => ['F'],
-  Code => '$b() = $SUCC($a());',
+  Code => pp_line_numbers(__LINE__, <<'EOF'),
+$b() = $SUCC($a());
+EOF
 );
 
 # test whitespace problem with POD and pp_addxs
@@ -135,52 +148,58 @@ pp_def('gl_arrows',
 	Pars => 'coords(tri=3,n); int indsa(); int indsb();',
         GenericTypes => ['F'],
 	OtherPars => 'float headlen; float width;',
-	Code => ';', # do nothing
+	Code => pp_line_numbers(__LINE__, <<'EOF'),
+; /* do nothing */
+EOF
 );
 
 # test XS args with funky Pars ordering
 pp_def('polyfill_pp',
 	Pars => 'int [io] im(m,n); float ps(two=2,np); int col()',
         GenericTypes => ['F'],
-	Code => ';', # do nothing
+	Code => pp_line_numbers(__LINE__, <<'EOF'),
+; /* do nothing */
+EOF
 );
 
 # test valid non-single-letter GenericTypes arg
 pp_def("rice_compress",
         Pars => 'in(n); [o]out(m); int[o]len(); lbuf(n)',
         GenericTypes =>['B','S','US','L'],
-        Code => ';', # do nothing
+	Code => pp_line_numbers(__LINE__, <<'EOF'),
+; /* do nothing */
+EOF
 );
 
 pp_def('output_op',
   Pars => 'in(n=2)',
   OtherPars => '[o] PDL_Anyval v0; [o] PDL_Anyval v1',
   GenericTypes => ['F'],
-  Code => '
+  Code => pp_line_numbers(__LINE__, <<'EOF'),
     pdl_datatypes dt = $PDL(in)->datatype;
     ANYVAL_FROM_CTYPE($COMP(v0), dt, $in(n=>0));
     ANYVAL_FROM_CTYPE($COMP(v1), dt, $in(n=>1));
-  ',
+EOF
 );
 pp_def('output_op2',
   Pars => 'in(n=2); [o] out()',
   OtherPars => '[o] PDL_Anyval v0; [o] PDL_Anyval v1',
   GenericTypes => ['F'],
-  Code => '
+  Code => pp_line_numbers(__LINE__, <<'EOF'),
     pdl_datatypes dt = $PDL(in)->datatype;
     ANYVAL_FROM_CTYPE($COMP(v0), dt, $in(n=>0));
     ANYVAL_FROM_CTYPE($COMP(v1), dt, $in(n=>1));
-  ',
+EOF
 );
 pp_def('output_op3',
   Pars => 'in(n=2); [o] out()',
   OtherPars => '[o] PDL_Anyval v0; [o] PDL_Anyval v1',
   GenericTypes => ['F'],
-  Code => '
+  Code => pp_line_numbers(__LINE__, <<'EOF'),
     pdl_datatypes dt = $PDL(in)->datatype;
     ANYVAL_FROM_CTYPE($COMP(v0), dt, $in(n=>0));
     ANYVAL_FROM_CTYPE($COMP(v1), dt, $in(n=>1));
-  ',
+EOF
   PMCode => pp_line_numbers(__LINE__-1,'sub PDL::output_op3 { goto &PDL::_output_op3_int }'),
 );
 
@@ -188,7 +207,9 @@ pp_def('incomp_dim',
   Pars => '[o] a();',
   OtherPars => 'PDL_Indx d[];',
   GenericTypes => ['F'],
-  Code => '$a() = $COMP(d_count);',
+  Code => pp_line_numbers(__LINE__, <<'EOF'),
+$a() = $COMP(d_count);
+EOF
 );
 
 pp_addhdr('
@@ -215,7 +236,9 @@ pp_def('typem',
   Pars => 'int [o] out()',
   OtherPars => '[io] NV_ADD1 v1; NV_HR v2; thing *ptr',
   GenericTypes => ['F'],
-  Code => '$out() = $COMP(v1); $COMP(v1) = 8;',
+  Code => pp_line_numbers(__LINE__, <<'EOF'),
+$out() = $COMP(v1); $COMP(v1) = 8;
+EOF
 );
 
 pp_def('incomp_in',
@@ -283,14 +306,18 @@ EOC
 pp_def('index_prec', # check $a(n=>x+1) works
   Pars => 'in(n); [o]out()',
   GenericTypes => ['F'],
-  Code => 'loop (n) %{ if (n > 1) $out() += $in(n=>n-1); %}',
+  Code => pp_line_numbers(__LINE__, <<'EOF'),
+loop (n) %{ if (n > 1) $out() += $in(n=>n-1); %}
+EOF
 );
 
 pp_def("diff_central",
   Pars => 'double x(); double [o] res();',
   GenericTypes => ['F'],
   OtherPars => 'SV* function;',
-  Code => ';',
+  Code => pp_line_numbers(__LINE__, <<'EOF'),
+; /* do nothing */
+EOF
 );
 
 # previously in t/inline-comment-test.t
@@ -299,7 +326,7 @@ pp_addpm(pp_line_numbers(__LINE__-1, q{ sub myfunc { } }));
 pp_def('testinc',
         Pars => 'a(); [o] b()',
         GenericTypes => ['F'],
-        Code => q{
+        Code => pp_line_numbers(__LINE__, <<'EOF'),
            /* emulate user debugging */
            /* Why doesn't this work???!!!! */
        threadloop %{
@@ -309,7 +336,7 @@ pp_def('testinc',
                  /* Sanity check */
                  $b() = $a() + 1;
          %}
-        },
+EOF
 );
 
 # make sure that if the word "broadcastloop" appears, later automatic broadcastloops
@@ -318,7 +345,7 @@ pp_def('testinc',
 pp_def('testinc2',
         Pars => 'a(); [o] b()',
         GenericTypes => ['F'],
-        Code => q{
+        Code => pp_line_numbers(__LINE__, <<'EOF'),
            /* emulate user debugging */
            /* Why doesn't this work???!!!! */
    /*    threadloop %{
@@ -328,7 +355,7 @@ pp_def('testinc2',
         */
           /* Sanity check */
           $b() = $a() + 1;
-        },
+EOF
 );
 
 pp_def('or2',
@@ -337,7 +364,9 @@ pp_def('or2',
   OtherParsDefaults => { swap => 0, ign=>'""', ign2=>0 },
   GenericTypes => ['F'],
   ArgOrder => 1,
-  Code => '$c() = $a() | $b();',
+  Code => pp_line_numbers(__LINE__, <<'EOF'),
+$c() = $a() | $b();
+EOF
   GenericTypes => [qw(A B S U L K N P Q)],
 );
 
@@ -346,7 +375,9 @@ pp_def('logadd',
        Pars => 'a(); b(); [o]c()',
        GenericTypes => [qw(F D LD)],
        Inplace=>['a'], ##-- can run inplace on a()
-       Code => ';',
+       Code => pp_line_numbers(__LINE__, <<'EOF'),
+; /* do nothing */
+EOF
       );
 
 pp_def('ftr',
@@ -354,16 +385,26 @@ pp_def('ftr',
        GenericTypes => ['F'],
        OtherPars => 'char* filename; int Loops; int Delay',
        OtherParsDefaults => {Loops=>0, Delay=>4},
-       Code => 'sv_setiv(perl_get_sv("main::DelayVAL",TRUE), $COMP(Delay));',
-       FtrCode => "  sv_setiv(perl_get_sv(\"main::FOOTERVAL\",TRUE), 1);\n",
+       Code => pp_line_numbers(__LINE__, <<'EOF'),
+sv_setiv(perl_get_sv("main::DelayVAL",TRUE), $COMP(Delay));
+EOF
+       FtrCode => pp_line_numbers(__LINE__, <<'EOF'),
+  sv_setiv(perl_get_sv("main::FOOTERVAL",TRUE), 1);
+EOF
       );
 
 pp_def('ftrPM',
        Pars => 'a(); [o]b()',
        GenericTypes => ['F'],
-       Code => ';',
-       HdrCode => "  sv_setiv(perl_get_sv(\"main::HEADERVAL\",TRUE), 1);\n",
-       FtrCode => "  sv_setiv(perl_get_sv(\"main::FOOTERVAL\",TRUE), 1);\n",
+       Code => pp_line_numbers(__LINE__, <<'EOF'),
+; /* do nothing */
+EOF
+       HdrCode => pp_line_numbers(__LINE__, <<'EOF'),
+  sv_setiv(perl_get_sv("main::HEADERVAL",TRUE), 1);
+EOF
+       FtrCode => pp_line_numbers(__LINE__, <<'EOF'),
+  sv_setiv(perl_get_sv("main::FOOTERVAL",TRUE), 1);
+EOF
        PMCode => pp_line_numbers(__LINE__,<<'EOPM'),
 sub PDL::ftrPM {
   my ($a, $b) = @_;
@@ -377,9 +418,9 @@ EOPM
 pp_done;
 
 # this tests the bug with a trailing comment and *no* newline
-EOF
+EOPPTEST
 
-    't/all.t' => <<'EOF',
+    't/01-pptest.t' => "#line ".(__LINE__+1)."\n" . <<'EOPPTEST',
 use strict;
 use warnings;
 use Test::More;
@@ -548,7 +589,7 @@ is $main::HEADERVAL, 1;
 is $main::FOOTERVAL, 1;
 
 done_testing;
-EOF
+EOPPTEST
 
 );
 
