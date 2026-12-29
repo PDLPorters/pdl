@@ -50,7 +50,7 @@ pp_def('inner',
        HandleBad => 1,
        Pars => 'a(n); b(n); [o]c();',
        GenericTypes => [ppdefs_all],
-       Code => <<'EOF',
+       Code => pp_line_numbers(__LINE__, <<'EOF'),
 complex long double tmp = 0;
 PDL_IF_BAD(int badflag = 0;,)
 loop(n) %{
@@ -80,7 +80,7 @@ pp_def('outer',
        HandleBad => 1,
        Pars => 'a(n); b(m); [o]c(n,m);',
        GenericTypes => [ppdefs_all],
-       Code => <<'EOF',
+       Code => pp_line_numbers(__LINE__, <<'EOF'),
 loop(n,m) %{
   PDL_IF_BAD(if ( $ISBAD(a()) || $ISBAD(b()) ) { $SETBAD(c()); continue; },)
   $c() = $a() * $b();
@@ -209,7 +209,7 @@ sub PDL::matmult {
     $c;
 }
 EOPM
-	Code => <<'EOC',
+	Code => pp_line_numbers(__LINE__, <<'EOC'),
 PDL_Indx tsiz = 8 * sizeof(double) / sizeof($GENERIC());
 
 // Cache the dimincs to avoid constant lookups
@@ -268,7 +268,7 @@ pp_def('innerwt',
        HandleBad => 1,
        Pars => 'a(n); b(n); c(n); [o]d();',
        GenericTypes => [ppdefs_all],
-       Code => <<'EOF',
+       Code => pp_line_numbers(__LINE__, <<'EOF'),
 complex long double tmp = 0;
 PDL_IF_BAD(int flag = 0;,)
 loop(n) %{
@@ -292,7 +292,7 @@ pp_def('inner2',
        HandleBad => 1,
        Pars => 'a(n); b(n,m); c(m); [o]d();',
        GenericTypes => [ppdefs_all],
-       Code => <<'EOF',
+       Code => pp_line_numbers(__LINE__, <<'EOF'),
 complex long double tmp = 0;
 PDL_IF_BAD(int flag = 0;,)
 loop(n,m) %{
@@ -318,7 +318,7 @@ pp_def('inner2d',
        HandleBad => 1,
        Pars => 'a(n,m); b(n,m); [o]c();',
        GenericTypes => [ppdefs_all],
-       Code => <<'EOF',
+       Code => pp_line_numbers(__LINE__, <<'EOF'),
 complex long double tmp = 0;
 PDL_IF_BAD(int flag = 0;,)
 loop(n,m) %{
@@ -343,7 +343,7 @@ pp_def('inner2t',
        HandleBad => 1,
        Pars => 'a(j,n); b(n,m); c(m,k); [t]tmp(n,k); [o]d(j,k);',
        GenericTypes => [ppdefs_all],
-       Code => <<'EOF',
+       Code => pp_line_numbers(__LINE__, <<'EOF'),
 loop(n,k) %{
   complex long double tmp0 = 0;
   PDL_IF_BAD(int flag = 0;,)
@@ -386,8 +386,10 @@ closure at some point.
 
 # a helper function for the cross product definition
 sub crassgn {
-  "\$c(tri => $_[0]) = \$a(tri => $_[1])*\$b(tri => $_[2]) -
-	\$a(tri => $_[2])*\$b(tri => $_[1]);"
+  pp_line_numbers(__LINE__, <<EOF);
+  \$c(tri => $_[0]) = \$a(tri => $_[1])*\$b(tri => $_[2]) -
+	\$a(tri => $_[2])*\$b(tri => $_[1]);
+EOF
 }
 
 pp_def('crossp',
@@ -408,8 +410,8 @@ EOD
        Pars => 'a(tri=3); b(tri); [o] c(tri)',
        GenericTypes => [ppdefs_all],
        Code =>
-       crassgn(0,1,2)."\n".
-       crassgn(1,2,0)."\n".
+       crassgn(0,1,2).
+       crassgn(1,2,0).
        crassgn(2,0,1),
        );
 
@@ -422,7 +424,7 @@ pp_def('norm',
 
 See also L</inner>, L<PDL::Ufunc/magnover>.
 ',
-       Code => <<'EOF',
+       Code => pp_line_numbers(__LINE__, <<'EOF'),
 long double sum=0;
 PDL_IF_BAD(int flag = 0;,)
 loop(n) %{
@@ -481,7 +483,7 @@ Bad values are ignored when computing the maximum and normalising sum,
 and are propagated to the corresponding output elements. If all elements
 in a vector are bad, the entire output vector is set bad.
 EOB
-       Code => <<'EOF',
+       Code => pp_line_numbers(__LINE__, <<'EOF'),
 $GENERIC() max_val = 0;
 int have_val = 0;
 loop(n) %{
@@ -642,7 +644,7 @@ EOPM
 /* Fast Modulus with proper negative behaviour */
 #define REALMOD(a,b) while ((a)>=(b)) (a) -= (b); while ((a)<0) (a) += (b);
 ',
-        Code => '
+        Code => pp_line_numbers(__LINE__, <<'EOF'),
 int reflect = $COMP(reflect);
 PDL_Indx m_size = $SIZE(m), p_size = $SIZE(p);
 PDL_Indx poff = (p_size-1)/2;
@@ -659,8 +661,8 @@ loop(m) %{
   %}
   $b() = tmp;
 %}
-');
-
+EOF
+);
 
 # this can be achieved by
 #  ($x->dummy(0) == $y)->orover
@@ -668,8 +670,10 @@ loop(m) %{
 pp_def('in',
 	Pars => 'a(); b(n); [o] c()',
         GenericTypes => [ppdefs_all],
-	Code => '$c() = 0;
-		 loop(n) %{ if ($a() == $b()) {$c() = 1; break;} %}',
+	Code => pp_line_numbers(__LINE__, <<'EOF'),
+$c() = 0;
+loop(n) %{ if ($a() == $b()) {$c() = 1; break;} %}
+EOF
 	Doc => <<'EOD',
 
 =for ref
@@ -903,9 +907,10 @@ for my $opt ([qw(hclip PDLMIN upper)], [qw(lclip PDLMAX lower)]) {
     HandleBad => 1,
     Inplace => ['a'],
     Pars => 'a(); b(); [o] c()',
-    Code =>
-    'PDL_IF_BAD(if ( $ISBAD(a()) || $ISBAD(b()) ) { $SETBAD(c()); continue; },)
-    '.'$c() = '.$op.'($b(), $a());',
+    Code => pp_line_numbers(__LINE__, <<EOF),
+PDL_IF_BAD(if ( \$ISBAD(a()) || \$ISBAD(b()) ) { \$SETBAD(c()); continue; },)
+\$c() = $op(\$b(), \$a());
+EOF
     Doc =>  'clip (threshold) C<$a> by C<$b> (C<$b> is '.$word.' bound)',
   );
 }
@@ -913,7 +918,7 @@ for my $opt ([qw(hclip PDLMIN upper)], [qw(lclip PDLMAX lower)]) {
 pp_def('clip',
   HandleBad => 1,
   Pars => 'a(); l(); h(); [o] c()',
-  Code => <<'EOBC',
+  Code => pp_line_numbers(__LINE__, <<'EOBC'),
 PDL_IF_BAD(
   if ($ISBAD(a()) || $ISBAD(l()) || $ISBAD(h())) { $SETBAD(c()); continue; },
 )
@@ -959,7 +964,7 @@ pp_def('wtstat',
        Pars => 'a(n); wt(n); avg(); [o]b();',
        GenericTypes => [ppdefs_all],
        OtherPars => 'int deg',
-       Code => <<'EOF',
+       Code => pp_line_numbers(__LINE__, <<'EOF'),
 complex long double wtsum = 0;
 complex long double statsum = 0;
 PDL_IF_BAD(int flag = 0;,)
@@ -994,7 +999,7 @@ have its bad flag set if the output contains any bad data.
 pp_def('statsover',
 	HandleBad => 1,
 	Pars => 'a(n); w(n); float+ [o]avg(); float+ [o]prms(); int+ [o]min(); int+ [o]max(); float+ [o]adev(); float+ [o]rms()',
-	Code => <<'EOF',
+	Code => pp_line_numbers(__LINE__, <<'EOF'),
 PDL_IF_GENTYPE_REAL(PDL_LDouble,PDL_CLDouble) tmp = 0, tmp1 = 0, diff = 0;
 $GENERIC(min) curmin = 0, curmax = 0;
 $GENERIC(w) norm = 0;
@@ -1248,17 +1253,18 @@ pp_def($_->{Name},
        OtherPars => 'double step; double min; IV msize => m',
        HandleBad => 1,
        RedoDimsCode => 'if ($SIZE(m) == 0) $CROAK("called with m dim of 0");',
-       Code => pp_line_numbers(__LINE__-1, '
-register double min = $COMP(min), step = $COMP(step);
+       Code => pp_line_numbers(__LINE__, <<EOF),
+register double min = \$COMP(min), step = \$COMP(step);
 broadcastloop %{
-  loop(m) %{ $hist() = 0; %}
+  loop(m) %{ \$hist() = 0; %}
   loop(n) %{
-    PDL_IF_BAD(if ( !$ISGOOD(in()) ) continue;,)
-    PDL_Indx j = round((($in()-min)/step)-0.5);
-    j = PDLMIN(PDLMAX(j, 0), $SIZE(m)-1);
-    ($hist(m => j))'.$_->{HistOp}.';
+    PDL_IF_BAD(if ( !\$ISGOOD(in()) ) continue;,)
+    PDL_Indx j = round(((\$in()-min)/step)-0.5);
+    j = PDLMIN(PDLMAX(j, 0), \$SIZE(m)-1);
+    \$hist(m => j) $_->{HistOp};
   %}
-%}'),
+%}
+EOF
        Doc=>$_->{Doc});
 }
 
@@ -1356,19 +1362,20 @@ pp_def($_->{Name},
         if ($SIZE(ma) == 0) $CROAK("called with ma dim of 0");
         if ($SIZE(mb) == 0) $CROAK("called with mb dim of 0");
        ',
-       Code => pp_line_numbers(__LINE__-1, '
-register double mina = $COMP(mina), minb = $COMP(minb), stepa = $COMP(stepa), stepb = $COMP(stepb);
+       Code => pp_line_numbers(__LINE__, <<EOF),
+register double mina = \$COMP(mina), minb = \$COMP(minb), stepa = \$COMP(stepa), stepb = \$COMP(stepb);
 broadcastloop %{
-  loop(ma,mb) %{ $hist() = 0; %}
+  loop(ma,mb) %{ \$hist() = 0; %}
   loop(n) %{
-    PDL_IF_BAD(if (!( $ISGOOD(ina()) && $ISGOOD(inb()) )) continue;,)
-    PDL_Indx ja = round((($ina()-mina)/stepa)-0.5);
-    PDL_Indx jb = round((($inb()-minb)/stepb)-0.5);
-    ja = PDLMIN(PDLMAX(ja, 0), $SIZE(ma)-1);
-    jb = PDLMIN(PDLMAX(jb, 0), $SIZE(mb)-1);
-    ($hist(ma => ja,mb => jb))'.$_->{HistOp}.';
+    PDL_IF_BAD(if (!( \$ISGOOD(ina()) && \$ISGOOD(inb()) )) continue;,)
+    PDL_Indx ja = round(((\$ina()-mina)/stepa)-0.5);
+    PDL_Indx jb = round(((\$inb()-minb)/stepb)-0.5);
+    ja = PDLMIN(PDLMAX(ja, 0), \$SIZE(ma)-1);
+    jb = PDLMIN(PDLMAX(jb, 0), \$SIZE(mb)-1);
+    (\$hist(ma => ja,mb => jb)) $_->{HistOp};
   %}
-%}'),
+%}
+EOF
        Doc=> $_->{Doc});
 }
 
@@ -1395,7 +1402,7 @@ sub PDL::fibonacci{
    $out;
 }
 EOD
-     Code => '
+     Code => pp_line_numbers(__LINE__, <<'EOF'),
         PDL_Indx i=0;
         $GENERIC() x1, x2;
         x1 = 1; x2 = 0;
@@ -1406,13 +1413,14 @@ EOD
               x1 = $x();
            }
         %}
-');
+EOF
+);
 
 pp_def('append',
 	Pars => 'a(n); b(m); [o] c(mn=CALC($SIZE(n)+$SIZE(m)))',
         GenericTypes => [ppdefs_all],
         HandleBad => 1,
-        PMCode => pp_line_numbers(__LINE__-1, '
+        PMCode => pp_line_numbers(__LINE__, <<'EOF'),
 sub PDL::append {
   my ($i1, $i2, $o) = map PDL->topdl($_), @_;
   $_ = empty() for grep $_->isnull, $i1, $i2;
@@ -1427,12 +1435,14 @@ sub PDL::append {
   PDL::_append_int($i1, $i2->convert($i1->type), $o);
   $o;
 }
-        '),
-        Code => 'PDL_Indx ns = $SIZE(n);
-                 broadcastloop %{
-                       loop(n) %{ $c(mn => n) = $a(); %}
-                       loop(mn=ns) %{ $c() = $b(m=>mn-ns); %}
-                 %}',
+EOF
+        Code => pp_line_numbers(__LINE__, <<'EOF'),
+PDL_Indx ns = $SIZE(n);
+broadcastloop %{
+  loop(n) %{ $c(mn => n) = $a(); %}
+  loop(mn=ns) %{ $c() = $b(m=>mn-ns); %}
+%}
+EOF
 	Doc => '
 =for ref
 
@@ -1526,13 +1536,15 @@ sub PDL::glue {
 
 EOD
 
-pp_def( 'axisvalues',
-	Pars => 'i(n); [o]a(n)',
-	Inplace => 1,
-	Code => 'loop(n) %{ $a() = n; %}',
-	GenericTypes => [ppdefs_all],
-	Doc => undef,
-       ); # pp_def: axisvalues
+pp_def('axisvalues',
+  Pars => 'i(n); [o]a(n)',
+  Inplace => 1,
+  Code => pp_line_numbers(__LINE__, <<'EOF'),
+loop(n) %{ $a() = n; %}
+EOF
+  GenericTypes => [ppdefs_all],
+  Doc => undef,
+);
 
 pp_add_macros(
   CMPVEC => sub {
@@ -1547,18 +1559,17 @@ EOF
   },
 );
 
-pp_def(
-    'cmpvec',
+pp_def('cmpvec',
     HandleBad => 1,
     Pars => 'a(n); b(n); sbyte [o]c();',
-    Code => '
+    Code => pp_line_numbers(__LINE__, <<'EOF'),
 PDL_IF_BAD(char anybad = 0;,)
 broadcastloop %{
   $CMPVEC($a(), $b(), n, $c(), anybad);
   PDL_IF_BAD(if (anybad) $SETBAD(c());,)
 %}
 PDL_IF_BAD(if (anybad) $PDLSTATESETBAD(c);,)
-    ',
+EOF
     Doc => '
 =for ref
 
@@ -1576,7 +1587,7 @@ pp_def(
     'eqvec',
     HandleBad => 1,
     Pars => 'a(n); b(n); sbyte [o]c();',
-    Code => '
+    Code => pp_line_numbers(__LINE__, <<'EOF'),
      PDL_IF_BAD(char anybad = 0;,)
      broadcastloop %{
        $c() = 1;
@@ -1586,7 +1597,7 @@ pp_def(
        %}
      %}
      PDL_IF_BAD(if (anybad) $PDLSTATESETBAD(c);,)
-    ',
+EOF
     Doc => 'Compare two vectors, returning 1 if equal, 0 if not equal.',
     BadDoc => 'The output is bad if any input values are bad.',
 );
@@ -1635,7 +1646,7 @@ EOD
 ## enumvecg()
 pp_def('enumvecg',
        Pars => 'v(M,N); indx [o]k(N)',
-       Code =><<'EOC',
+       Code => pp_line_numbers(__LINE__, <<'EOC'),
 if (!$SIZE(N)) return PDL_err;
 PDL_Indx Nprev = 0, ki = $k(N=>0) = 0;
 loop(N=1) %{
@@ -1667,7 +1678,7 @@ EOD
 
 pp_def('vsearchvec',
    Pars => 'find(M); which(M,N); indx [o]found();',
-   Code => q(
+   Code => pp_line_numbers(__LINE__, <<'EOF'),
  int carp=0;
 broadcastloop %{
  PDL_Indx n1=$SIZE(N)-1, nlo=-1, nhi=n1, nn;
@@ -1698,7 +1709,7 @@ broadcastloop %{
  $found() = nhi;
 %}
  if (carp) warn("some values had to be extrapolated");
-),
+EOF
   Doc=><<'EOD'
 =for ref
 
@@ -1734,7 +1745,7 @@ pp_def('unionvec',
    return $c->slice(",0:".($nc->max-1));
  }
 EOD
-   Code => q(
+   Code => pp_line_numbers(__LINE__, <<'EOF'),
  PDL_Indx nai=0, nbi=0, nci=$SIZE(NC), sizeNA=$SIZE(NA), sizeNB=$SIZE(NB);
  int cmpval;
  loop (NC) %{
@@ -1765,7 +1776,7 @@ EOD
  $nc() = nci;
  //-- zero unpopulated outputs
  loop(NC=nci,M) %{ $c() = 0; %}
-),
+EOF
    Doc=><<'EOD'
 =for ref
 
@@ -1796,7 +1807,7 @@ pp_def('intersectvec',
 	   : $c->reshape($c->dim(0), 0, ($c->dims)[2..($c->ndims-1)]));
  }
 EOD
-   Code => q(
+   Code => pp_line_numbers(__LINE__, <<'EOF'),
  PDL_Indx nai=0, nbi=0, nci=0, sizeNA=$SIZE(NA), sizeNB=$SIZE(NB), sizeNC=$SIZE(NC);
  int cmpval;
  for ( ; nci < sizeNC && nai < sizeNA && nbi < sizeNB; ) {
@@ -1821,7 +1832,7 @@ EOD
  $nc() = nci;
  //-- zero unpopulated outputs
  loop(NC=nci,M) %{ $c() = 0; %}
-),
+EOF
    Doc=><<'EOD'
 =for ref
 
@@ -1851,7 +1862,7 @@ pp_def('setdiffvec',
 	  : $c->reshape($c->dim(0), 0, ($c->dims)[2..($c->ndims-1)]));
  }
 EOD
-   Code => q(
+   Code => pp_line_numbers(__LINE__, <<'EOF'),
  PDL_Indx nai=0, nbi=0, nci=0, sizeNA=$SIZE(NA), sizeNB=$SIZE(NB), sizeNC=$SIZE(NC);
  int cmpval;
  for ( ; nci < sizeNC && nai < sizeNA && nbi < sizeNB ; ) {
@@ -1879,7 +1890,7 @@ EOD
  $nc() = nci;
  //-- zero unpopulated outputs
  loop (NC=nci,M) %{ $c() = 0; %}
-),
+EOF
    Doc=><<'EOD'
 =for ref
 
@@ -1914,7 +1925,7 @@ pp_def('union_sorted',
    return $c->slice("0:".($nc->max-1));
  }
 EOD
-   Code => q(
+   Code => pp_line_numbers(__LINE__, <<'EOF'),
  PDL_Indx nai=0, nbi=0, nci=$SIZE(NC), sizeNA=$SIZE(NA), sizeNB=$SIZE(NB);
  int cmpval;
  loop (NC) %{
@@ -1947,7 +1958,7 @@ EOD
   //-- zero unpopulated outputs
   $c() = 0;
  %}
-),
+EOF
    Doc=><<'EOD'
 =for ref
 
@@ -1976,7 +1987,7 @@ pp_def('intersect_sorted',
 	   : $c->reshape(0, ($c->dims)[1..($c->ndims-1)]));
  }
 EOD
-   Code => q(
+   Code => pp_line_numbers(__LINE__, <<'EOF'),
  PDL_Indx nai=0, nbi=0, nci=0, sizeNA=$SIZE(NA), sizeNB=$SIZE(NB), sizeNC=$SIZE(NC);
  int cmpval;
  for ( ; nci < sizeNC && nai < sizeNA && nbi < sizeNB; ) {
@@ -2003,7 +2014,7 @@ EOD
   //-- zero unpopulated outputs
   $c(NC=>nci) = 0;
  }
-),
+EOF
    Doc=><<'EOD'
 =for ref
 
@@ -2032,7 +2043,7 @@ pp_def('setdiff_sorted',
 	   : $c->reshape(0, ($c->dims)[1..($c->ndims-1)]));
  }
 EOD
-   Code => q(
+   Code => pp_line_numbers(__LINE__, <<'EOF'),
  PDL_Indx nai=0, nbi=0, nci=0, sizeNA=$SIZE(NA), sizeNB=$SIZE(NB), sizeNC=$SIZE(NC);
  int cmpval;
  for ( ; nci < sizeNC && nai < sizeNA && nbi < sizeNB ; ) {
@@ -2062,7 +2073,7 @@ EOD
   //-- zero unpopulated outputs
   $c(NC=>nci) = 0;
  }
-),
+EOF
    Doc=><<'EOD'
 =for ref
 
@@ -2169,11 +2180,10 @@ double pdl_drand(uint64_t *s);
   }
 EOH
 
-pp_def(
-	'srandom',
+pp_def('srandom',
 	Pars=>'a();',
 	GenericTypes => ['Q'],
-	Code => <<'EOF',
+	Code => pp_line_numbers(__LINE__, <<'EOF'),
 pdl_srand(&pdl_rand_state, (uint64_t)$a(), PDL->online_cpus());
 EOF
 	NoPthread => 1,
@@ -2201,11 +2211,10 @@ sub PDL::srandom { PDL::_srandom_int($_[0] // PDL::Core::seed()) }
 EOD
 );
 
-pp_def(
-	'random',
+pp_def('random',
 	Pars=>'[o] a();',
 	PMFunc => '',
-	Code => <<'EOF',
+	Code => pp_line_numbers(__LINE__, <<'EOF'),
 PDL_MAYBE_SRAND
 int rand_offset = -1;
 broadcastloop %{
@@ -2246,11 +2255,10 @@ sub PDL::random {
 EOD
 );
 
-pp_def(
-	'randsym',
+pp_def('randsym',
 	Pars=>'[o] a();',
 	PMFunc => '',
-	Code => <<'EOF',
+	Code => pp_line_numbers(__LINE__, <<'EOF'),
 PDL_MAYBE_SRAND
 int rand_offset = -1;
 broadcastloop %{
@@ -2881,7 +2889,7 @@ for my $func ( [
     $replace{'%POST%'} = '' unless defined $replace{'%DOC_POST%'};
 
 
-    my $code = undent q[
+    my $code = undent pp_line_numbers(__LINE__, <<'EOF');
                  loop(n) %{
                     if ( $ISGOOD(vals()) ) {
                       PDL_Indx n1 = $SIZE(n)-1;
@@ -2901,7 +2909,7 @@ for my $func ( [
                     }
                  %}
                  ----
-               ];
+EOF
 
     my $doc = undent q[
 		   =for ref
@@ -3461,13 +3469,15 @@ EOD
 	   Pars => $_->{Pars},
 	   GenericTypes => [ppdefs_all],
 	   PMCode => $_->{PMCode},
-	   Code => $_->{Variables} .'
-                 loop(n) %{
-			if ( $mask() PDL_IF_BAD(&& $ISGOOD($mask()),) ) {
-				$inds(n => dm) = n;
-				dm++;
-			}'.$_->{Elseclause}.'
-		 %}'.$_->{Outclause},
+	   Code => $_->{Variables} . pp_line_numbers(__LINE__, <<EOF),
+loop(n) %{
+  if ( \$mask() PDL_IF_BAD(&& \$ISGOOD(\$mask()),) ) {
+    \$inds(n => dm) = n;
+    dm++;
+  } $_->{Elseclause}
+%}
+$_->{Outclause}
+EOF
     );
 }
 
@@ -3476,7 +3486,7 @@ pp_def('whichover',
   Inplace => 1,
   Pars => 'a(n); [o]o(n)',
   GenericTypes => [ppdefs_all],
-  Code => <<'EOF',
+  Code => pp_line_numbers(__LINE__, <<'EOF'),
 PDL_Indx last = 0;
 loop(n) %{
   if ($a() PDL_IF_BAD(&& $ISGOOD($a()),)) $o(n=>last++) = n;
@@ -5895,7 +5905,7 @@ pp_def('pchip_chid',
   RedoDimsCode => <<'EOF',
 if ($SIZE(n) < 2) $CROAK("NUMBER OF DATA POINTS LESS THAN TWO");
 EOF
-  Code => <<'EOF',
+  Code => pp_line_numbers(__LINE__, <<'EOF'),
 if (!$skip()) {
   loop (n=1) %{
     if ($x() > $x(n=>n-1)) continue;
