@@ -830,6 +830,13 @@ for (['ones', 1], ['zeroes', 0]) {
   $w = $y->copy; $w->inplace->$name; is_pdl $w, $exp, $name;
 }
 
+{
+is_deeply [PDL::Core::zeroes(0)->dims], [0], 'P:C:z(0)';
+is_deeply [PDL::Core::zeroes(1)->dims], [1], 'P:C:z(1)';
+is_deeply [PDL->zeroes(0)->dims], [0], 'P->z(0)';
+is_deeply [PDL->zeroes(1)->dims], [1], 'P->z(1)';
+}
+
 for (['nan', '.*NaN'], ['inf', '.*Inf'], ['i', 'i']) {
   my ($name, $val) = @$_;
   no strict 'refs';
