@@ -375,7 +375,10 @@ sub dosubst_private {
       PDLSTATESETGOOD => sub { ($sig->objs->{$_[0]}->do_pdlaccess//confess "Can't get PDLSTATESETGOOD for unknown ndarray '$_[0]'")."->state &= ~PDL_BADVAL" },
       PDLSTATEISBAD => sub {badflag_isset(($sig->objs->{$_[0]}//confess "Can't get PDLSTATEISBAD for unknown ndarray '$_[0]'")->do_pdlaccess)},
       PDLSTATEISGOOD => sub {"!".badflag_isset(($sig->objs->{$_[0]}//confess "Can't get PDLSTATEISGOOD for unknown ndarray '$_[0]'")->do_pdlaccess)},
-      P => sub { (my $o = ($sig->objs->{$_[0]}//confess "Can't get P for unknown ndarray '$_[0]'"))->{FlagPhys} = 1; $o->do_pointeraccess; },
+      P => sub {
+        my $o = $sig->objs->{$_[0]}//confess "Can't get P for unknown ndarray '$_[0]'";
+        $o->{FlagPhys} = 1; $o->do_pointeraccess;
+      },
       PDL => sub { ($sig->objs->{$_[0]}//confess "Can't get PDL for unknown ndarray '$_[0]'")->do_pdlaccess },
       SIZE => sub { ($sig->dims_obj->ind_obj($_[0])//confess "Can't get SIZE of unknown dim '$_[0]'")->get_size },
       SETNDIMS => sub {"PDL_RETERROR(PDL_err, PDL->reallocdims(__it,$_[0]));"},
@@ -1219,8 +1222,12 @@ $PDL::PP::deftbl =
       sub {
         my (undef,$name,$sname) = @_;
         ("PARENT(); [oca]CHILD();",0,[PDL::Types::ppdefs_all()],1,
-          "pdl *__it = $sname->pdls[1]; (void) __it;\n",
-          "PDL->hdr_childcopy($sname); $sname->dims_redone = 1;\n",
+          PDL::PP::pp_line_numbers(__LINE__, <<EOF),
+pdl *__it = $sname->pdls[1]; (void) __it;
+EOF
+          PDL::PP::pp_line_numbers(__LINE__, <<EOF),
+PDL->hdr_childcopy($sname); $sname->dims_redone = 1;
+EOF
         );
       }),
 
@@ -1246,20 +1253,26 @@ $PDL::PP::deftbl =
       sub {
         my($pdimexpr,$dimcheck) = @_;
         $pdimexpr =~ s/\$CDIM\b/i/g;
-        ' PDL_Indx i,cor;
-          '.$dimcheck.'
-          $SETNDIMS($PDL(PARENT)->ndims);
-          $DOPRIVALLOC();
-          $PRIV(offs) = 0;
-          for(i=0; i<$PDL(CHILD)->ndims; i++) {
-            cor = '.$pdimexpr.';
-            $PDL(CHILD)->dims[i] = $PDL(PARENT)->dims[cor];
-            $PRIV(incs)[i] = $PDL(PARENT)->dimincs[cor];
-          }
-          $SETDIMS();
-          $SETDELTABROADCASTIDS(0);
-          $PRIV(dims_redone) = 1;
-        ';
+        $dimcheck .
+        PDL::PP::pp_line_numbers(__LINE__, <<'EOF') .
+$SETNDIMS($PDL(PARENT)->ndims);
+EOF
+        "\$DOPRIVALLOC();" . PDL::PP::pp_line_numbers(__LINE__, <<EOF) .
+\$PRIV(offs) = 0;
+PDL_Indx i;
+for(i=0; i<\$PDL(CHILD)->ndims; i++) {
+  PDL_Indx cor =
+EOF
+        $pdimexpr . PDL::PP::pp_line_numbers(__LINE__, <<EOF) .
+  ;
+  \$PDL(CHILD)->dims[i] = \$PDL(PARENT)->dims[cor];
+  \$PRIV(incs)[i] = \$PDL(PARENT)->dimincs[cor];
+}
+\$SETDIMS();
+EOF
+        "\$SETDELTABROADCASTIDS(0);".PDL::PP::pp_line_numbers(__LINE__, <<EOF);
+\$PRIV(dims_redone) = 1;
+EOF
       }),
 
    PDL::PP::Rule->new("Code", "EquivCPOffsCode",
@@ -1922,7 +1935,9 @@ sub wrap_vfn {
   join "", PDL::PP::pp_line_numbers(__LINE__,
 qq[pdl_error $rout(pdl_trans *$sname$extra_args) {
   pdl_error PDL_err = {0, NULL, 0};]),
-    ($ptype ? "  $ptype *$pname = $sname->params; (void)$pname;\n" : ''),
+    ($ptype ? PDL::PP::pp_line_numbers(__LINE__, <<EOF) : ''),
+  $ptype *$pname = $sname->params; (void)$pname;
+EOF
     indent(2, join '', grep $_, $all_func_header, $func_header, $code),
       PDL::PP::pp_line_numbers(__LINE__, <<EOF);
   return PDL_err;
@@ -1976,7 +1991,10 @@ EOF
    # CORE21 move this into pdlapi so RedoDims without Code can broadcast
    PDL::PP::Rule->new("DefaultRedoDims",
       ["StructName"],
-      sub { "PDL_RETERROR(PDL_err, PDL->redodims_default($_[0]));\n" }),
+      sub { PDL::PP::pp_line_numbers(__LINE__, <<EOF);
+PDL_RETERROR(PDL_err, PDL->redodims_default($_[0]));
+EOF
+      }),
    PDL::PP::Rule->new("DimsSetters",
       ["SignatureObj"],
       sub { $_[0]->dims_init }),
@@ -2005,7 +2023,15 @@ EOF
    PDL::PP::Rule->new("FreeCodeNS",
       ["StructName","CompFreeCode","NTPrivFreeCode"],
       sub {
-	  (grep $_, @_[1..$#_]) ? "PDL_FREE_CODE($_[0], destroy, $_[1], $_[2])" : ''}),
+        return '' if !grep $_, @_[1..$#_];
+        join '',
+          PDL::PP::pp_line_numbers(__LINE__, <<EOF), "$_[1],", $_[2],
+PDL_FREE_CODE($_[0], destroy,
+EOF
+          PDL::PP::pp_line_numbers(__LINE__, <<EOF);
+)
+EOF
+      }),
    PDL::PP::Rule::Substitute->new("FreeCodeSubd", "FreeCodeNS"),
    PDL::PP::Rule->new("FreeFuncName",
 		      ["FreeCodeSubd","Name"],

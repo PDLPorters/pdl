@@ -111,15 +111,19 @@ sub new {
     # Then, in this form, put it together what we want the code to actually do.
     print "SIZEPRIVS: ",(join ',',%$sizeprivs),"\n" if $::PP_VERBOSE;
     $this->{Code} = (join '',sort values %$sizeprivs).
-       ($dont_add_brcloop?'':join '', map "$_\n",
-        'if (!$PRIV(broadcast).incs) $CROAK("broadcast.incs NULL");',
-        '/* broadcastloop declarations */',
-        'int __brcloopval;',
-        'register PDL_Indx __tind0,__tind1; /* counters along dim */',
-        'register PDL_Indx __tnpdls = $PRIV(broadcast).npdls;',
-        '/* dims here are how many steps along those dims */',
-        (map "register PDL_Indx __tinc0_$parnames->[$_] = PDL_BRC_INC(\$PRIV(broadcast).incs,__tnpdls,$_,0);", 0..$#$parnames),
-        (map "register PDL_Indx __tinc1_$parnames->[$_] = PDL_BRC_INC(\$PRIV(broadcast).incs,__tnpdls,$_,1);", 0..$#$parnames),
+       ($dont_add_brcloop?'':join '', PDL::PP::pp_line_numbers(__LINE__, <<'EOF'),
+if (!$PRIV(broadcast).incs) $CROAK("broadcast.incs NULL");
+/* broadcastloop declarations */
+int __brcloopval;
+register PDL_Indx __tind0,__tind1; /* counters along dim */
+register PDL_Indx __tnpdls = $PRIV(broadcast).npdls;
+/* dims here are how many steps along those dims */
+EOF
+        (map PDL::PP::pp_line_numbers(__LINE__, <<EOF), , 0..$#$parnames),
+register PDL_Indx __tinc0_$parnames->[$_] = PDL_BRC_INC(\$PRIV(broadcast).incs,__tnpdls,$_,0);
+register PDL_Indx __tinc1_$parnames->[$_] = PDL_BRC_INC(\$PRIV(broadcast).incs,__tnpdls,$_,1);
+EOF
+       map "$_\n",
         eol_protect(
          "#define ".$this->broadcastloop_macroname($backcode, 'START') . " " .
            $this->broadcastloop_start($this->func_name($backcode))
@@ -161,7 +165,7 @@ sub params_declare {
     my @decls = map $_->get_xsdatapdecl($istyped{$_->name} ? "PDL_TYPE_PARAM_".$_->name : "PDL_TYPE_OP", $this->{NullDataCheck}, $istyped{$_->name} ? "PDL_PPSYM_PARAM_".$_->name : "PDL_PPSYM_OP", $this->{BadFlag}),
       map $pdls->{$_}, @$ord;
     my @param_names = ("PDL_TYPE_OP", "PDL_PPSYM_OP", map +("PDL_TYPE_PARAM_$_","PDL_PPSYM_PARAM_$_"), grep $istyped{$_}, @$ord);
-    <<EOF;
+    PDL::PP::pp_line_numbers(__LINE__, <<EOF);
 #ifndef PDL_DECLARE_PARAMS_$this->{Name}_$this->{NullDataCheck}
 #define PDL_DECLARE_PARAMS_$this->{Name}_$this->{NullDataCheck}(@{[join ',', @param_names]}) \\
   @{[join " \\\n  ", @decls]}
@@ -405,24 +409,29 @@ sub new {
 }
 
 sub get_str {
-    my ($this,$parent,$context) = @_;
-    my $good = $this->[0];
-    my $good_str = <<EOF;
+  my ($this,$parent,$context) = @_;
+  my $good = $this->[0];
+  my $good_str = PDL::PP::pp_line_numbers(__LINE__, <<EOF);
 #define PDL_IF_BAD(t,f) f
 @{[ $good->get_str($parent,$context)
 ]}#undef PDL_IF_BAD
 EOF
-    return $good_str if !defined(my $bad  = $this->[1]);
-    my $str = <<EOF;
+  return $good_str if !defined(my $bad  = $this->[1]);
+  join '',
+    PDL::PP::pp_line_numbers(__LINE__, <<EOF),
 if ( \$PRIV(bvalflag) ) { /* ** do 'bad' Code ** */
   #define PDL_BAD_CODE
   #define PDL_IF_BAD(t,f) t
-@{[ PDL::PP::indent 2, $bad->get_str($parent,$context)
-]}  #undef PDL_BAD_CODE
+EOF
+    PDL::PP::indent(2, $bad->get_str($parent,$context)),
+    PDL::PP::pp_line_numbers(__LINE__, <<EOF),
+  #undef PDL_BAD_CODE
   #undef PDL_IF_BAD
 } else { /* ** else do 'good' Code ** */
-@{[ PDL::PP::indent 2, $good_str
-]}}
+EOF
+    PDL::PP::indent(2, $good_str),
+    PDL::PP::pp_line_numbers(__LINE__, <<EOF),
+}
 EOF
 }
 
@@ -436,7 +445,9 @@ sub new { my($type,$args,$sizeprivs,$parent) = @_;
     print "SIZP $sizeprivs, $_\n" if $::PP_VERBOSE;
     my $i = $parent->make_loopind($_);
     my $i_size = $parent->sig->dims_obj->ind_obj($i->[0])->get_size;
-    $sizeprivs->{$i->[0]} = "register PDL_Indx __$i->[0]_size = $i_size;\n";
+    $sizeprivs->{$i->[0]} = PDL::PP::pp_line_numbers(__LINE__, <<EOF);
+register PDL_Indx __$i->[0]_size = $i_size;
+EOF
     print "SP :",(join ',',%$sizeprivs),"\n" if $::PP_VERBOSE;
   }
   return $this;
@@ -505,11 +516,13 @@ sub myoffs { 5 }
 sub myextraindent { 2 }
 
 sub myprelude {
-    my ($this,$parent,$context) = @_;
-    push @{$parent->{Gencurtype}}, undef; # so that $GENERIC can get at it
-    die "ERROR: need to rethink NaN support in GenericSwitch\n"
-	if defined $this->[1] and $parent->{ftypes_type};
-    qq[switch ($this->[3]) { /* Start generic switch */\n];
+  my ($this,$parent,$context) = @_;
+  push @{$parent->{Gencurtype}}, undef; # so that $GENERIC can get at it
+  die "ERROR: need to rethink NaN support in GenericSwitch\n"
+    if defined $this->[1] and $parent->{ftypes_type};
+  PDL::PP::pp_line_numbers(__LINE__, <<EOF);
+switch ($this->[3]) { /* Start generic switch */
+EOF
 }
 
 my @GENTYPE_ATTRS = qw(integer real unsigned);
@@ -525,33 +538,42 @@ sub myitemstart {
         $pdls->{$_}->adjusted_type($item)->ppsym),
       grep $istyped{$_}, @$ord);
     my $decls = keys %{$this->[2]} == @$ord
-      ? "PDL_DECLARE_PARAMS_$parent->{Name}_$parent->{NullDataCheck}(@{[join ',', @param_ctypes]})\n"
+      ? PDL::PP::pp_line_numbers(__LINE__, <<EOF)
+PDL_DECLARE_PARAMS_$parent->{Name}_$parent->{NullDataCheck}(@{[join ',', @param_ctypes]})
+EOF
       : join '', map $_->get_xsdatapdecl($_->adjusted_type($item)->ctype, $parent->{NullDataCheck}, $_->adjusted_type($item)->ppsym, $parent->{BadFlag}),
           map $parent->{ParObjs}{$_}, sort keys %{$this->[2]};
     my @gentype_decls = !$this->[4] ? () : map "#define PDL_IF_GENTYPE_".uc($_)."(t,f) ".
 	($item->$_ ? 't' : 'f')."\n",
 	@GENTYPE_ATTRS;
-    "case @{[$item->sym]}: {\n" .
+    PDL::PP::pp_line_numbers(__LINE__, <<EOF) .
+case @{[$item->sym]}: {
+EOF
 	PDL::PP::indent 2, join '',
 	@gentype_decls,
 	$decls;
 }
 
 sub myitemend {
-    my ($this,$parent,$nth) = @_;
-    my $item = $this->[0][$nth] || return "";
-    join '',
-	"\n",
-	(!$this->[4] ? () : map "#undef PDL_IF_GENTYPE_".uc($_)."\n", @GENTYPE_ATTRS),
-	"} break;\n";
+  my ($this,$parent,$nth) = @_;
+  my $item = $this->[0][$nth] || return "";
+  join '',
+    "\n",
+    (!$this->[4] ? () : map "#undef PDL_IF_GENTYPE_".uc($_)."\n", @GENTYPE_ATTRS),
+    PDL::PP::pp_line_numbers(__LINE__, <<'EOF');
+} break;
+EOF
 }
 
 sub mypostlude {
-    my($this,$parent,$context) = @_;
-    pop @{$parent->{Gencurtype}};  # and clean up the Gentype stack
-    $parent->{ftypes_type} = undef if defined $this->[1];
-    my $supported = join '', map $_->ppsym, @{$this->[0]};
-    "  default: return PDL->make_error(PDL_EUSERERROR, \"PP INTERNAL ERROR in $parent->{Name}: unhandled datatype(%d), only handles ($supported)! PLEASE MAKE A BUG REPORT\\n\", $this->[3]);\n}\n";
+  my($this,$parent,$context) = @_;
+  pop @{$parent->{Gencurtype}};  # and clean up the Gentype stack
+  $parent->{ftypes_type} = undef if defined $this->[1];
+  my $supported = join '', map $_->ppsym, @{$this->[0]};
+  PDL::PP::pp_line_numbers(__LINE__, <<EOF);
+  default: return PDL->make_error(PDL_EUSERERROR, "PP INTERNAL ERROR in $parent->{Name}: unhandled datatype(%d), only handles ($supported)! PLEASE MAKE A BUG REPORT", $this->[3]);
+}
+EOF
 }
 
 ####
@@ -565,12 +587,12 @@ use Carp;
 our @ISA = "PDL::PP::Block";
 
 sub myprelude {
-    my($this,$parent,$context,$backcode) = @_;
-    $parent->broadcastloop_macroname($backcode, 'START');
+  my($this,$parent,$context,$backcode) = @_;
+  PDL::PP::pp_line_numbers(__LINE__-1, $parent->broadcastloop_macroname($backcode, 'START'));
 }
 
 sub mypostlude {my($this,$parent,$context,$backcode) = @_;
-    $parent->broadcastloop_macroname($backcode, 'END');
+  PDL::PP::pp_line_numbers(__LINE__-1, $parent->broadcastloop_macroname($backcode, 'END'));
 }
 
 # Simple subclass of BroadcastLoop to implement writeback code
@@ -582,17 +604,17 @@ use Carp;
 our @ISA = "PDL::PP::BroadcastLoop";
 
 sub myprelude {
-    my($this,$parent,$context,$backcode) = @_;
-    # Set backcode flag if not defined. This will make the parent
-    #   myprelude emit proper writeback code
-    $this->SUPER::myprelude($parent, $context, $backcode // 1);
+  my($this,$parent,$context,$backcode) = @_;
+  # Set backcode flag if not defined. This will make the parent
+  #   myprelude emit proper writeback code
+  $this->SUPER::myprelude($parent, $context, $backcode // 1);
 }
 
 sub mypostlude {
-    my($this,$parent,$context,$backcode) = @_;
-    # Set backcode flag if not defined. This will make the parent
-    #   mypostlude emit proper writeback code
-    $this->SUPER::mypostlude($parent, $context, $backcode // 1);
+  my($this,$parent,$context,$backcode) = @_;
+  # Set backcode flag if not defined. This will make the parent
+  #   mypostlude emit proper writeback code
+  $this->SUPER::mypostlude($parent, $context, $backcode // 1);
 }
 
 ###########################

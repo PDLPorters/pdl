@@ -174,13 +174,15 @@ sub get_incname {
 }
 
 sub get_incregisters {
-	my($this) = @_;
-	return '' if scalar(@{$this->{IndObjs}}) == 0;
-	join '', map {
-		my $x = $_;
-		my ($name, $for_local) = map $this->get_incname($x, $_), 0, 1;
-		"register PDL_Indx $for_local = __privtrans->$name; (void)$for_local;";
-	} 0..$#{$this->{IndObjs}};
+  my($this) = @_;
+  return '' if scalar(@{$this->{IndObjs}}) == 0;
+  join '', map {
+    my $x = $_;
+    my ($name, $for_local) = map $this->get_incname($x, $_), 0, 1;
+    PDL::PP::pp_line_numbers(__LINE__, <<EOF);
+register PDL_Indx $for_local = __privtrans->$name; (void)$for_local;
+EOF
+  } 0..$#{$this->{IndObjs}};
 }
 
 # Print an access part.

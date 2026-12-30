@@ -59,50 +59,66 @@ sub get_decl {
 sub protoname { return shift->{ProtoName} }
 
 sub get_copy {
-	my($this,$from,$to) = @_;
-	return "($to) = ($from); /* CType.get_copy */" if !@{$this->{Chain}};
-	# strdup loses portability :(
-	return "($to) = malloc(strlen($from)+1); strcpy($to,$from); /* CType.get_copy */"
-	 if $this->{Base} =~ /^\s*char\s*$/ and @{$this->{Chain}} == 1;
-	return "($to) = newSVsv($from); /* CType.get_copy */" if $this->{Base} =~ /^\s*SV\s*$/;
-	my $code = $this->get_malloc($to,$from);
-	return "($to) = ($from); /* CType.get_copy */" if !defined $code; # pointer
-	my ($deref0,$deref1,$prev,$close) = ($from,$to);
-        my $no = 0;
-	for(@{$this->{Chain}}) {
-		my ($type, $arg) = @$_;
-		if($type eq "PTR") {confess("Cannot copy pointer, must be array");}
-		elsif($type eq "ARR") {
-			$no++;
-			$arg = "$this->{ProtoName}_count" if $this->is_array;
-			$prev .= "
-			  if(!$deref0) {$deref1=0;} /* CType.get_copy */
-			  else {int __malloc_ind_$no;
-				for(__malloc_ind_$no = 0;
-					__malloc_ind_$no < $arg;
-					__malloc_ind_$no ++) {";
-			$deref0 .= "[__malloc_ind_$no]";
-			$deref1 .= "[__malloc_ind_$no]";
-			$close .= "}}";
-		} else { confess("Invalid decl @$_") }
-	}
-	$code .= "$prev $deref1 = $deref0; $close";
-	return $code;
+  my($this,$from,$to) = @_;
+  return PDL::PP::pp_line_numbers(__LINE__, <<EOF) if !@{$this->{Chain}};
+($to) = ($from); /* CType.get_copy */
+EOF
+  # strdup loses portability :(
+  return PDL::PP::pp_line_numbers(__LINE__, <<EOF) if $this->{Base} =~ /^\s*char\s*$/ and @{$this->{Chain}} == 1;
+($to) = malloc(strlen($from)+1); strcpy($to,$from); /* CType.get_copy */
+EOF
+  return PDL::PP::pp_line_numbers(__LINE__, <<EOF) if $this->{Base} =~ /^\s*SV\s*$/;
+($to) = newSVsv($from); /* CType.get_copy */
+EOF
+  my $code = $this->get_malloc($to,$from);
+  return PDL::PP::pp_line_numbers(__LINE__, <<EOF) if !defined $code; # pointer
+($to) = ($from); /* CType.get_copy */
+EOF
+  my ($deref0,$deref1,$prev,$close) = ($from,$to);
+  my $no = 0;
+  for(@{$this->{Chain}}) {
+          my ($type, $arg) = @$_;
+          if($type eq "PTR") {confess("Cannot copy pointer, must be array");}
+          elsif($type eq "ARR") {
+                  $no++;
+                  $arg = "$this->{ProtoName}_count" if $this->is_array;
+                  $prev .= PDL::PP::pp_line_numbers(__LINE__, <<EOF);
+if (!$deref0) {$deref1=0;} /* CType.get_copy */
+else {int __malloc_ind_$no;
+  for(__malloc_ind_$no = 0;
+      __malloc_ind_$no < $arg;
+      __malloc_ind_$no ++) {
+EOF
+                  $deref0 .= "[__malloc_ind_$no]";
+                  $deref1 .= "[__malloc_ind_$no]";
+                  $close .= PDL::PP::pp_line_numbers(__LINE__, <<EOF);
+}}
+EOF
+          } else { confess("Invalid decl @$_") }
+  }
+  $code .= "$prev$deref1 = $deref0;$close";
+  $code;
 }
 
 sub get_free {
-	my($this,$from) = @_;
-	my $single_ptr = @{$this->{Chain}} == 1 && $this->{Chain}[0][0] eq 'PTR';
-	return "SvREFCNT_dec($from); /* CType.get_free */\n" if $this->{Base} =~ /^\s*SV\s*$/ and $single_ptr;
-	return "free($from); /* CType.get_free */\n" if $this->{Base} =~ /^\s*char\s*$/ and $single_ptr;
-	return "" if !@{$this->{Chain}} or $this->{Chain}[0][0] eq 'PTR';
-	croak("Can only free one layer!\n") if @{$this->{Chain}} > 1;
-	"free($from); /* CType.get_free */\n";
+  my($this,$from) = @_;
+  my $single_ptr = @{$this->{Chain}} == 1 && $this->{Chain}[0][0] eq 'PTR';
+  return PDL::PP::pp_line_numbers(__LINE__, <<EOF) if $this->{Base} =~ /^\s*SV\s*$/ and $single_ptr;
+SvREFCNT_dec($from); /* CType.get_free */
+EOF
+  return PDL::PP::pp_line_numbers(__LINE__, <<EOF) if $this->{Base} =~ /^\s*char\s*$/ and $single_ptr;
+free($from); /* CType.get_free */
+EOF
+  return "" if !@{$this->{Chain}} or $this->{Chain}[0][0] eq 'PTR';
+  croak("Can only free one layer!\n") if @{$this->{Chain}} > 1;
+  PDL::PP::pp_line_numbers(__LINE__, <<EOF)
+free($from); /* CType.get_free */
+EOF
 }
 
 sub need_malloc {
-	my($this) = @_;
-	grep /(ARR|PTR)/, map $_->[0], @{$this->{Chain}};
+  my($this) = @_;
+  grep /(ARR|PTR)/, map $_->[0], @{$this->{Chain}};
 }
 
 # returns with the array string - undef if a pointer not needing malloc
@@ -111,13 +127,14 @@ sub get_malloc {
   my $str = "";
   for(@{$this->{Chain}}) {
     my ($type, $arg) = @$_;
-    if($type eq "PTR") {return}
-    elsif($type eq "ARR") {
-      $arg = "$this->{ProtoName}_count" if $this->is_array;
-      $str .= "$assignto = malloc(sizeof(*$assignto) * $arg); /* CType.get_malloc */\n";
-    } else { confess("Invalid decl (@$_)") }
+    return if $type eq "PTR";
+    confess "Invalid decl (@$_)" if $type ne "ARR";
+    $arg = "$this->{ProtoName}_count" if $this->is_array;
+    $str .= PDL::PP::pp_line_numbers(__LINE__, <<EOF)
+$assignto = malloc(sizeof(*$assignto) * $arg); /* CType.get_malloc */
+EOF
   }
-  return $str;
+  $str;
 }
 
 sub is_array {

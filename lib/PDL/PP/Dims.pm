@@ -67,10 +67,11 @@ sub set_index {
 sub get_index {$_[0]{Index} // confess "unknown index for $_[0]{Name}"}
 
 sub get_initdim { my($this) = @_;
-	my $init = $this->{Value} //
-	  ($this->{From} ? "\$COMP(".$this->{From}{ProtoName}.")" : undef);
-	return if !defined $init;
-	$this->get_size." = $init;"
+  return if !defined(my $init = $this->{Value} //
+    ($this->{From} ? "\$COMP(".$this->{From}{ProtoName}.")" : undef));
+  PDL::PP::pp_line_numbers(__LINE__, <<EOF);
+@{[$this->get_size]} = $init;
+EOF
 }
 
 sub get_size { my($this) = @_;
