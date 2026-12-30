@@ -98,7 +98,7 @@ foreach my $func ( sort keys %over ) {
 	   HandleBad => 1,
 	   Pars => "a(n); $_->[1] [o]b();",
 	   $_->[2] ? (GenericTypes=>$_->[2]) : (),
-           Code => <<EOF,
+	   Code => pp_line_numbers(__LINE__, <<EOF),
 \$GENERIC(b) tmp = $init;
 PDL_IF_BAD(int flag = 0;,)
 loop(n) %{
@@ -123,7 +123,7 @@ EOF
 	   HandleBad => 1,
 	   Pars => "a(n); $_->[1] [o]b(n);",
 	   $_->[2] ? (GenericTypes=>$_->[2]) : (),
-           Code => <<EOF,
+	   Code => pp_line_numbers(__LINE__, <<EOF),
 \$GENERIC(b) tmp = $init;
 loop(n) %{
   PDL_IF_BAD(if ( \$ISBAD(a()) ) { \$SETBAD(b()); continue; },)
@@ -190,7 +190,7 @@ pp_def('numdiff',
   Pars  => 'x(t); [o]dx(t)',
   Inplace   => 1,
   GenericTypes => [ppdefs_all],
-  Code => <<'EOF',
+  Code => pp_line_numbers(__LINE__, <<'EOF'),
 /* do it in reverse so inplace works */
 loop (t=::-1) %{
   $dx() = t ? $x() - $x(t=>t-1) : $x();
@@ -214,7 +214,7 @@ pp_def('diffcentred',
   HandleBad => 1,
   Pars => 'a(n); [o]o(n)',
   GenericTypes => [ppdefs_all],
-  Code => <<'EOF',
+  Code => pp_line_numbers(__LINE__, <<'EOF'),
 loop(n) %{
   PDL_Indx left = n-1, right = n+1;
   if (left < 0) left = $SIZE(n)-1;
@@ -318,7 +318,7 @@ pp_def('diff2',
   HandleBad => 1,
   Pars => 'a(n); [o]o(nminus1=CALC($SIZE(n) - 1))',
   GenericTypes => [ppdefs_all],
-  Code => <<'EOF',
+  Code => pp_line_numbers(__LINE__, <<'EOF'),
 $GENERIC() lastval = PDL_IF_BAD($ISBAD($a(n=>0)) ? 0 :,) $a(n=>0);
 loop(n=1) %{
   PDL_IF_BAD(if ($ISBAD($a()))
@@ -356,9 +356,9 @@ EOF
 pp_def('intover',
        HandleBad => 0,
        Pars => 'a(n); float+ [o]b();',
-       Code =>
-       '/* Integration formulae from Press et al 2nd Ed S 4.1 */
-       switch ($SIZE(n)) {
+       Code => pp_line_numbers(__LINE__, <<'EOF'),
+/* Integration formulae from Press et al 2nd Ed S 4.1 */
+switch ($SIZE(n)) {
       case 1:
           broadcastloop %{
           $b() = 0.; /* not a(n=>0); as interval has zero width */
@@ -395,8 +395,8 @@ pp_def('intover',
         loop (n=-1:)   %{ tmp += (3./8.)  *($a(n=>0)+$a()); %}
         $b() = tmp;
           %}
-      }
-      ',
+}
+EOF
        Doc => projectdocs('integral','intover', <<'EOF'),
 Notes:
 
@@ -415,7 +415,7 @@ sub make_average {
   pp_def("${prefix}average",
 	HandleBad => 1,
 	Pars => "a(n); $outpar_type [o]b();",
-        Code => <<'EOF',
+        Code => pp_line_numbers(__LINE__, <<'EOF'),
 $GENERIC(b) tmp = 0;
 PDL_Indx cnt = 0;
 loop(n) %{
@@ -452,16 +452,17 @@ for my $which (
     pp_def($name,
 	    HandleBad => 1,
 	    Pars => 'a(n); [o]c();',
-	    Code =>
-'$GENERIC() cur = 0;
+	    Code => pp_line_numbers(__LINE__, <<EOF),
+\$GENERIC() cur = 0;
 int flag = 0;
 loop(n) %{
-  PDL_IF_BAD(if ($ISBAD(a())) continue;,)
-  if ( flag && !($a() '.$op.' cur) && !PDL_ISNAN_$PPSYM()(cur) ) continue;
-  cur = $a(); flag = 1;
+  PDL_IF_BAD(if (\$ISBAD(a())) continue;,)
+  if ( flag && !(\$a() $op cur) && !PDL_ISNAN_\$PPSYM()(cur) ) continue;
+  cur = \$a(); flag = 1;
 %}
-if ( flag ) { $c() = cur; }
-else        { $SETBAD(c()); $PDLSTATESETBAD(c); }',
+if ( flag ) { \$c() = cur; }
+else        { \$SETBAD(c()); \$PDLSTATESETBAD(c); }
+EOF
 	    Synonyms => [$synonym],
 	    Doc => projectdocs($name,$name,''),
 	    BadDoc =>
@@ -477,16 +478,17 @@ for ways of masking NaNs.
     pp_def("${name}_ind",
 	    HandleBad => 1,
 	    Pars => 'a(n); indx [o] c();',
-	    Code =>
-'$GENERIC() cur = 0;
+	    Code => pp_line_numbers(__LINE__, <<EOF),
+\$GENERIC() cur = 0;
 PDL_Indx curind = -1;
 loop(n) %{
-  PDL_IF_BAD(if ($ISBAD(a())) continue;,)
-  if (curind != -1 && !($a() '.$op.' cur) && !PDL_ISNAN_$PPSYM()(cur)) continue;
-  cur = $a(); curind = n;
+  PDL_IF_BAD(if (\$ISBAD(a())) continue;,)
+  if (curind != -1 && !(\$a() $op cur) && !PDL_ISNAN_\$PPSYM()(cur)) continue;
+  cur = \$a(); curind = n;
 %}
-if ( curind != -1 ) { $c() = curind; }
-else                { $SETBAD(c()); $PDLSTATESETBAD(c); }',
+if ( curind != -1 ) { \$c() = curind; }
+else                { \$SETBAD(c()); \$PDLSTATESETBAD(c); }
+EOF
 	    Synonyms => ["${synonym}_ind"],
 	    Doc => "Like $name but returns the first matching index rather than the value",
 	    BadDoc =>
@@ -515,24 +517,25 @@ sub PDL::${name}_n_ind {
 }
 EOF
 	    RedoDimsCode => 'if($SIZE(m) > $SIZE(n)) $CROAK("m_size > n_size");',
-	    Code =>
-'$GENERIC() cur = 0; PDL_Indx curind; register PDL_Indx ns = $SIZE(n);
-$PDLSTATESETGOOD(c);
+	    Code => pp_line_numbers(__LINE__, <<EOF),
+\$GENERIC() cur = 0; PDL_Indx curind; register PDL_Indx ns = \$SIZE(n);
+\$PDLSTATESETGOOD(c);
 loop(m) %{
   curind = ns;
   loop(n) %{
     PDL_Indx outer_m = m; int flag=0;
     loop (m=:outer_m) %{
-      if ($c() == n) {flag=1; break;}
+      if (\$c() == n) {flag=1; break;}
     %}
     if (!flag &&
-      PDL_IF_BAD($ISGOOD(a()) &&,)
-      ((curind == ns) || $a() '.$op.' cur || PDL_ISNAN_$PPSYM()(cur)))
-        {cur = $a(); curind = n;}
+      PDL_IF_BAD(\$ISGOOD(a()) &&,)
+      ((curind == ns) || \$a() $op cur || PDL_ISNAN_\$PPSYM()(cur)))
+        {cur = \$a(); curind = n;}
   %}
-  if (curind != ns) { $c() = curind; }
-  else              { $SETBAD(c()); $PDLSTATESETBAD(c); }
-%}',
+  if (curind != ns) { \$c() = curind; }
+  else              { \$SETBAD(c()); \$PDLSTATESETBAD(c); }
+%}
+EOF
 	    Synonyms => ["${synonym}_n_ind"],
 	    Doc => <<EOF,
 =for ref
@@ -563,7 +566,7 @@ for ways of masking NaNs.
 pp_def('minmaximum',
 	HandleBad => 1,
 	Pars => 'a(n); [o]cmin(); [o] cmax(); indx [o]cmin_ind(); indx [o]cmax_ind();',
-	Code => <<'EOF',
+	Code => pp_line_numbers(__LINE__, <<'EOF'),
 $GENERIC() curmin = 0, curmax = 0; /* Handle null ndarray --CED */
 PDL_Indx curmin_ind = 0, curmax_ind = 0; int flag = 0;
 loop(n) %{
@@ -855,7 +858,7 @@ EOF
 # ignore the bad values and then only send the number
 # of good elements to the sort routines
 # should use broadcastloop ?
-my $copy_to_temp = pp_line_numbers(__LINE__, '
+my $copy_to_temp = pp_line_numbers(__LINE__-1, '
         if ($PDL(a)->nvals == 0)
           $CROAK("cannot process empty ndarray");
         PDL_Indx nn = PDL_IF_BAD(0,$SIZE(n)-1);
@@ -869,25 +872,25 @@ my $copy_to_temp = pp_line_numbers(__LINE__, '
            nn -= 1;,{)
 qsort_$PPSYM() ($P(tmp), 0, nn);');
 
-my $find_median_average = '
+my $find_median_average = pp_line_numbers(__LINE__-1, '
            PDL_Indx nn1 = nn/2, nn2 = nn1+1;
            if (nn%2==0) {
 	      $b() = $tmp(n => nn1);
            }
            else {
 	      $b() = 0.5*( $tmp(n => nn1) + $tmp(n => nn2)  );
-           }';
+           }');
 pp_def('medover',
-       HandleBad => 1,
-       Pars => 'a(n); [o]b(); [t]tmp(n);',
-       Doc => projectdocs('median','medover',''),
-       CHeader => $chdr_qsort,
-       Code => $copy_to_temp . $find_median_average . '}',
-       ); # pp_def: medover
+  HandleBad => 1,
+  Pars => 'a(n); [o]b(); [t]tmp(n);',
+  Doc => projectdocs('median','medover',''),
+  CHeader => $chdr_qsort,
+  Code => $copy_to_temp . $find_median_average . '}',
+); # pp_def: medover
 
-my $find_median_lower = '
+my $find_median_lower = pp_line_numbers(__LINE__-1, '
         PDL_Indx nn1 = nn/2;
-	$b() = $tmp(n => nn1);';
+	$b() = $tmp(n => nn1);');
 pp_def('oddmedover',
        HandleBad => 1,
        Pars => 'a(n); [o]b(); [t]tmp(n);',
@@ -920,7 +923,7 @@ C<modeover> treats BAD the same as any other value:  if
 BAD is the most common element, the returned value is also BAD.
 '),
 	 CHeader => $chdr_qsort,
-	 Code => <<'EOCODE',
+	 Code => pp_line_numbers(__LINE__, <<'EOCODE'),
 	       PDL_Indx i = 0;
 	       PDL_Indx most = 0;
 	       $GENERIC() curmode = 0;
@@ -948,7 +951,7 @@ EOCODE
     );
 
 
-my $find_pct_interpolate = '
+my $find_pct_interpolate = pp_line_numbers(__LINE__-1, '
            double np, pp1, pp2;
            np = nn * $p();
            PDL_Indx nn1 = PDLMIN(nn,PDLMAX(0,np));
@@ -973,7 +976,7 @@ my $find_pct_interpolate = '
            } else {
               $b() = (np - nn1)*($tmp(n => nn2) - $tmp(n => nn1)) + $tmp(n => nn1);
            }
-';
+');
 pp_def('pctover',
         HandleBad => 1,
         Pars => 'a(n); p(); [o]b(); [t]tmp(n);',
@@ -1002,10 +1005,10 @@ first at L<http://en.wikipedia.org/wiki/Percentile>.
 '),
        CHeader => $chdr_qsort,
        Code =>
-	   $copy_to_temp . '
+	   $copy_to_temp . pp_line_numbers(__LINE__-1, '
            PDL_Indx np = PDLMAX(0,PDLMIN(nn,(nn+1)*$p()));
 	   $b() = $tmp(n => np);
-	   }',
+	   }'),
 );
 
 for (
@@ -1044,7 +1047,7 @@ pp_def('qsort',
     Inplace => 1,
     Pars => '!complex a(n); !complex [o]b(n);',
     CHeader => $chdr_qsort,
-    Code => PDL::PP::pp_line_numbers(__LINE__, '
+    Code => PDL::PP::pp_line_numbers(__LINE__-1, '
 register PDL_Indx nn = PDL_IF_BAD(0,$SIZE(n));
 char is_inplace = ($P(a) == $P(b));
 PDL_IF_BAD(register PDL_Indx nb = $SIZE(n) - 1;,)
@@ -1082,7 +1085,7 @@ pp_def('qsorti',
        HandleBad => 1,
        Pars => '!complex a(n); indx [o]indx(n);',
        CHeader => $chdr_qsorti,
-       Code => PDL::PP::pp_line_numbers(__LINE__, '
+       Code => PDL::PP::pp_line_numbers(__LINE__-1, '
 register PDL_Indx nn = PDL_IF_BAD(0,$SIZE(n)-1), nb = $SIZE(n) - 1; (void)nb;
 ').qsort_returnempty().'
 loop(n) %{
@@ -1119,7 +1122,7 @@ pp_def('qsortvec',
     Inplace => 1,
     Pars => '!complex a(n,m); !complex [o]b(n,m);',
     CHeader => $chdr_qsortvec_def . $chdr_qsortvec,
-    Code => '
+    Code => PDL::PP::pp_line_numbers(__LINE__-1, '
 register PDL_Indx nn = PDL_IF_BAD(0,$SIZE(m)-1);
 char is_inplace = ($P(a) == $P(b));
 '.qsort_returnempty().'
@@ -1153,7 +1156,7 @@ PDL_IF_BAD(register PDL_Indx nb = $SIZE(m) - 1; loop(m) %{
 if ( nn == 0 ) continue; nn -= 1;,
 if (!is_inplace) { loop(n,m) %{ $b() = $a(); %} }
 )
-pdl_qsortvec_$PPSYM() ($P(b), $SIZE(n), 0, nn);',
+pdl_qsortvec_$PPSYM() ($P(b), $SIZE(n), 0, nn);'),
     Doc => '
 =for ref
 
@@ -1194,8 +1197,8 @@ pp_def('qsortveci',
     HandleBad => 1,
     Pars => '!complex a(n,m); indx [o]indx(m);',
     CHeader => $chdr_qsortvec_def . $chdr_qsortvec_ind,
-    Code =>
-'register PDL_Indx nn = PDL_IF_BAD(0,$SIZE(m)-1);
+    Code => PDL::PP::pp_line_numbers(__LINE__-1, '
+register PDL_Indx nn = PDL_IF_BAD(0,$SIZE(m)-1);
 PDL_IF_BAD(register PDL_Indx nb = $SIZE(m) - 1;,)
 '.qsort_returnempty().'
 loop(m) %{
@@ -1209,7 +1212,7 @@ loop(m) %{
   )
 %}
 PDL_IF_BAD(if ( nn == 0 ) continue; nn -= 1;,)
-pdl_qsortvec_ind_$PPSYM() ($P(a), $P(indx), $SIZE(n), 0, nn);',
+pdl_qsortvec_ind_$PPSYM() ($P(a), $P(indx), $SIZE(n), 0, nn);'),
     Doc => '
 =for ref
 
@@ -1238,7 +1241,7 @@ pp_def('magnover',
   HandleBad => 1,
   Pars => "a(n); real [o]b();",
   GenericTypes => [(grep $_ ne 'F', @$AF), 'F'], # F last for back-compat
-  Code => <<'EOF',
+  Code => pp_line_numbers(__LINE__, <<'EOF'),
 long double sum=0;
 PDL_IF_BAD(int flag = 0;,)
 loop(n) %{
