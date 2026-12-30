@@ -158,6 +158,7 @@ my %makefile_hash = (
   dist => { COMPRESS => 'gzip', SUFFIX => 'gz', PREOP => $preop },
   clean => { FILES => join ' ',
     qw(MANIFEST.bak _Inline/ .inlinepdlpp/ .inlinewith/ .pptest/ *.gcov), @cleanup,
+    qw(*/*.gcno */*.gcda */*/*.gcno */*/*.gcda */*/*/*.gcno */*/*/*.gcda */*/*/*/*.gcno */*/*/*/*.gcda cover_db),
     (map catfile(qw(lib PDL), @$_), [qw(Core pdl.h)], [qw(Index.pod)]),
   },
   AUTHOR => 'PerlDL Developers <pdl-general@lists.sourceforge.net>',
