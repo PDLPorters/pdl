@@ -437,7 +437,9 @@ Convert real, imaginary to native complex, (sort of) like the LISP zip function.
 Will add the C<r> ndarray to "i" times the C<i> ndarray. Only
 takes real ndarrays as input.
 EOF
-  Code => '$c() = $r() + $i() * I;'
+  Code => pp_line_numbers(__LINE__, <<'EOF'),
+$c() = $r() + $i() * I;
+EOF
 );
 
 pp_def('ipow',
@@ -493,7 +495,7 @@ pp_def('abs2',
   HandleBad => 1,
   Pars => 'a(); real [o]b()',
   Doc => 'Returns the square of the absolute value of a number.',
-  Code => <<'EOF',
+  Code => pp_line_numbers(__LINE__, <<'EOF'),
 PDL_IF_BAD(if ($ISBAD(a())) { $SETBAD(b()); continue; },)
 $b() = PDL_IF_GENTYPE_REAL(
   $a()*$a(),
@@ -514,7 +516,9 @@ sub PDL::r2C ($) {
   $r;
 }
 EOF
-  Code => '$c() = $r();'
+  Code => pp_line_numbers(__LINE__, <<'EOF'),
+$c() = $r();
+EOF
 );
 
 pp_def('i2C',
@@ -529,7 +533,9 @@ sub PDL::i2C ($) {
   $r;
 }
 EOF
-  Code => '$c() = $i() * I;'
+  Code => pp_line_numbers(__LINE__, <<'EOF'),
+$c() = $i() * I;
+EOF
 );
 
 pp_addpm(<<'EOF');
