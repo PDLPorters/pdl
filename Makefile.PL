@@ -154,7 +154,7 @@ my %makefile_hash = (
       "build_dynamic_PDL_".(s#/#_#gr) => catfile(qw($(INST_ARCHLIB) auto PDL), $_, (s#.*/##gr).".\$(DLEXT)"),
       "build_static_PDL_".(s#/#_#gr) => catfile(qw($(INST_ARCHLIB) auto PDL), $_, (s#.*/##gr)."\$(LIB_EXT)"),
     ), @BUILD_CORE, @BUILD_BASIC),
-    'lib/PDL/IO/Pnm/get$(OBJ_EXT)' => 'lib/PDL/Core/pdl.h',
+    join(' ', map "lib/PDL/$_\$(OBJ_EXT)", qw(IO/Pnm/get Image2D/misc Image2D/rotate Image2D/select)) => 'lib/PDL/Core/pdl.h',
   },
   dist => { COMPRESS => 'gzip', SUFFIX => 'gz', PREOP => $preop },
   clean => { FILES => join ' ',
