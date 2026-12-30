@@ -361,27 +361,21 @@ sub myprelude {}
 sub mypostlude {}
 
 sub get_str {
-    my ($this,$parent,$context) = @_;
-    my $str = $this->myprelude($parent,$context);
-    $str .= PDL::PP::indent 2, $this->get_str_int($parent,$context)//'';
-    $str .= $this->mypostlude($parent,$context)//'';
-    return $str;
-}
-
-sub get_str_int {
-  my ( $this, $parent, $context ) = @_;
-  my $nth=0;
-  my $str = "";
-  MYLOOP: while(1) {
+  my ($this,$parent,$context) = @_;
+  my $str = $this->myprelude($parent,$context);
+  my ($nth, $int_str) = (0, '');
+  while(1) {
     my $it = $this->can('myitemstart') && $this->myitemstart($parent,$nth);
-    last MYLOOP if $nth and !$it;
-    $str .= $it//'';
-    $str .= PDL::PP::indent $this->myextraindent, join '', $this->get_contained($parent,$context);
-    $str .= $it if $it = $this->can('myitemend') && $this->myitemend($parent,$nth);
+    last if $nth and !$it;
+    $int_str .= $it//'';
+    $int_str .= PDL::PP::indent $this->myextraindent, join '', $this->get_contained($parent,$context);
+    $int_str .= $it if $it = $this->can('myitemend') && $this->myitemend($parent,$nth);
     $nth++;
   }
-  return $str;
-} # get_str_int()
+  $str .= PDL::PP::indent 2, $int_str;
+  $str .= $this->mypostlude($parent,$context)//'';
+  $str;
+}
 
 sub get_contained {
   my ($this, $parent, $context) = @_;
