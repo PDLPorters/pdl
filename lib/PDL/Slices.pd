@@ -140,82 +140,81 @@ L</indexND>.
 
 EOD
 
-my $index_init =
-       'register PDL_Indx this_ind = $ind();
-        if( PDL_IF_BAD($ISBADVAR(this_ind,ind) ||,) this_ind<0 || this_ind>=$SIZE(n) ) {
-           $CROAK("invalid index %"IND_FLAG" (valid range 0..%"IND_FLAG")",
-                this_ind,$SIZE(n)-1);
-        }';
+my $index_init = pp_line_numbers(__LINE__, <<'EOF');
+register PDL_Indx this_ind = $ind();
+if( PDL_IF_BAD($ISBADVAR(this_ind,ind) ||,) this_ind<0 || this_ind>=$SIZE(n) )
+  $CROAK("invalid index %"IND_FLAG" (valid range 0..%"IND_FLAG")",
+    this_ind,$SIZE(n)-1);
+EOF
 pp_def('index',
-       GenericTypes => [ppdefs_all],
-       HandleBad => 1,
-       Pars => 'a(n); indx ind(); [oca] c();',
-       Code =>
-       $index_init . ' $c() = $a(n => this_ind);',
-       BackCode =>
-       $index_init . ' $a(n => this_ind) = $c();',
-       Doc => $doc,
-       BadDoc =>
-       'index barfs if any of the index values are bad.',
-       );
+  GenericTypes => [ppdefs_all],
+  HandleBad => 1,
+  Pars => 'a(n); indx ind(); [oca] c();',
+  Code => $index_init . pp_line_numbers(__LINE__, <<'EOF'),
+$c() = $a(n => this_ind);
+EOF
+  BackCode => $index_init . pp_line_numbers(__LINE__, <<'EOF'),
+$a(n => this_ind) = $c();
+EOF
+  Doc => $doc,
+  BadDoc => 'index barfs if any of the index values are bad.',
+);
 
 pp_def('index1d',
-       GenericTypes => [ppdefs_all],
-       HandleBad => 1,
-       Pars => 'a(n); indx ind(m); [oca] c(m);',
-       Code => pp_line_numbers(__LINE__, <<'EOF'),
-         loop(m) %{
-                 PDL_Indx this_ind = $ind();
-                 PDL_IF_BAD(if( $ISBADVAR(this_ind, ind) ) {
-                     $SETBAD(c(m=>m));
-                 } else,) {
-                   if( this_ind<0 || this_ind >= $SIZE(n) ) {
-                     $CROAK("invalid index %"IND_FLAG" at pos %"IND_FLAG" (valid range 0..%"IND_FLAG")",
-                      this_ind, m, $SIZE(n)-1);
-                   }
-                   $c() = $a(n=>this_ind);
-                 }
-         %}
+  GenericTypes => [ppdefs_all],
+  HandleBad => 1,
+  Pars => 'a(n); indx ind(m); [oca] c(m);',
+  Code => pp_line_numbers(__LINE__, <<'EOF'),
+loop(m) %{
+  PDL_Indx this_ind = $ind();
+  PDL_IF_BAD(if( $ISBADVAR(this_ind, ind) ) {
+    $SETBAD(c(m=>m));
+  } else,) {
+    if( this_ind<0 || this_ind >= $SIZE(n) ) {
+      $CROAK("invalid index %"IND_FLAG" at pos %"IND_FLAG" (valid range 0..%"IND_FLAG")",
+        this_ind, m, $SIZE(n)-1);
+    }
+    $c() = $a(n=>this_ind);
+  }
+%}
 EOF
-       BackCode => pp_line_numbers(__LINE__, <<'EOF'),
-         loop(m) %{
-                 PDL_Indx this_ind = $ind();
-                 PDL_IF_BAD(if( $ISBADVAR(this_ind, ind) ) {
-                   /* do nothing */
-                 } else,) {
-                   if( this_ind<0 || this_ind >= $SIZE(n) ) {
-                     $CROAK("invalid index %"IND_FLAG" at pos %"IND_FLAG" (valid range 0..%"IND_FLAG")",
-                      this_ind, m, $SIZE(n)-1);
-                   }
-                   $a(n=>this_ind) = $c();
-                 }
-         %}
+  BackCode => pp_line_numbers(__LINE__, <<'EOF'),
+loop(m) %{
+  PDL_Indx this_ind = $ind();
+  PDL_IF_BAD(if( $ISBADVAR(this_ind, ind) ) {
+    /* do nothing */
+  } else,) {
+    if( this_ind<0 || this_ind >= $SIZE(n) ) {
+      $CROAK("invalid index %"IND_FLAG" at pos %"IND_FLAG" (valid range 0..%"IND_FLAG")",
+        this_ind, m, $SIZE(n)-1);
+    }
+    $a(n=>this_ind) = $c();
+  }
+%}
 EOF
-       Doc => $doc,
-       BadDoc =>
-       'index1d propagates BAD index elements to the output variable.'
-       );
+  Doc => $doc,
+  BadDoc => 'index1d propagates BAD index elements to the output variable.'
+);
 
 my $index2d_init = pp_line_numbers(__LINE__, <<'EOF');
-        register PDL_Indx this_ind_a = $inda(),this_ind_b = $indb();
-        if( PDL_IF_BAD($ISBADVAR(this_ind_a,inda) ||,) this_ind_a<0 || this_ind_a>=$SIZE(na) )
-           $CROAK("invalid x-index %"IND_FLAG" (valid range 0..%"IND_FLAG")",
-                this_ind_a,$SIZE(na)-1);
-        if( PDL_IF_BAD($ISBADVAR(this_ind_b,indb) ||,) this_ind_b<0 || this_ind_b>=$SIZE(nb) )
-           $CROAK("invalid y-index %"IND_FLAG" (valid range 0..%"IND_FLAG")",
-                this_ind_b,$SIZE(nb)-1);
+register PDL_Indx this_ind_a = $inda(),this_ind_b = $indb();
+if (PDL_IF_BAD($ISBADVAR(this_ind_a,inda) ||,) this_ind_a<0 || this_ind_a>=$SIZE(na))
+  $CROAK("invalid x-index %"IND_FLAG" (valid range 0..%"IND_FLAG")",
+    this_ind_a,$SIZE(na)-1);
+if (PDL_IF_BAD($ISBADVAR(this_ind_b,indb) ||,) this_ind_b<0 || this_ind_b>=$SIZE(nb))
+  $CROAK("invalid y-index %"IND_FLAG" (valid range 0..%"IND_FLAG")",
+    this_ind_b,$SIZE(nb)-1);
 EOF
 pp_def('index2d',
-       GenericTypes => [ppdefs_all],
-       HandleBad => 1,
-       Pars => 'a(na,nb); indx inda(); indx indb(); [oca] c();',
-       Code =>
-       $index2d_init . pp_line_numbers(__LINE__-1, ' $c() = $a(na => this_ind_a, nb => this_ind_b);'),
-       BackCode =>
-       $index2d_init . pp_line_numbers(__LINE__-1, ' $a(na => this_ind_a, nb => this_ind_b) = $c();'),
-       Doc => $doc,
-       BadDoc =>
-       'index2d barfs if either of the index values are bad.',
+  GenericTypes => [ppdefs_all],
+  HandleBad => 1,
+  Pars => 'a(na,nb); indx inda(); indx indb(); [oca] c();',
+  Code =>
+  $index2d_init . pp_line_numbers(__LINE__-1, '$c() = $a(na => this_ind_a, nb => this_ind_b);'),
+  BackCode =>
+  $index2d_init . pp_line_numbers(__LINE__-1, '$a(na => this_ind_a, nb => this_ind_b) = $c();'),
+  Doc => $doc,
+  BadDoc => 'index2d barfs if either of the index values are bad.',
 );
 
 pp_add_exported('','indexND indexNDb');
@@ -559,8 +558,8 @@ to tease out the algorithm.
 EOD
 
 pp_def('rangeb',
-        OtherPars => 'pdl *ind_pdl; SV *size_sv; char *boundary_str',
-        Doc => <<'EOD',
+  OtherPars => 'pdl *ind_pdl; SV *size_sv; char *boundary_str',
+  Doc => <<'EOD',
 =for ref
 
 Engine for L</range>
@@ -571,8 +570,8 @@ Same calling convention as L</range>, but you must supply all
 parameters.  C<rangeb> is marginally faster as it makes a direct PP call,
 avoiding the perl argument-parsing step.
 EOD
-        HandleBad => 1,
-        P2Child => 1,
+  HandleBad => 1,
+  P2Child => 1,
 
 # rdim: dimensionality of each range (0 dim of index PDL)
 # nitems: total number of list elements   (product of itdims)
@@ -587,20 +586,20 @@ EOD
 #       (indexed 0 .. (nitems-1)*(rdim)+rdim-1)
 # boundary: Array containing all the boundary condition specs
 
-        Comp => 'PDL_Indx rdim;
-                 PDL_Indx nitems;
-                 PDL_Indx itdim;
-                 PDL_Indx ntsize;
-                 PDL_Indx bsize;
-                 PDL_Indx nsizes;
-                 PDL_Indx sizes[$COMP(rdim)];
-                 PDL_Indx itdims[$COMP(itdim)];
-                 PDL_Indx corners[$COMP(rdim) * $COMP(nitems)];
-                 char boundary[$COMP(rdim)];
-                 char size_pdl_destroy;
-                 char ind_pdl_destroy;
-                 ',
-        MakeComp => pp_line_numbers(__LINE__, <<'EOD-MakeComp'),
+  Comp => 'PDL_Indx rdim;
+           PDL_Indx nitems;
+           PDL_Indx itdim;
+           PDL_Indx ntsize;
+           PDL_Indx bsize;
+           PDL_Indx nsizes;
+           PDL_Indx sizes[$COMP(rdim)];
+           PDL_Indx itdims[$COMP(itdim)];
+           PDL_Indx corners[$COMP(rdim) * $COMP(nitems)];
+           char boundary[$COMP(rdim)];
+           char size_pdl_destroy;
+           char ind_pdl_destroy;
+  ',
+  MakeComp => pp_line_numbers(__LINE__, <<'EOF') .
 pdl *size_pdl = NULL;
 PDL_RETERROR(PDL_err, PDL->make_physdims(ind_pdl));
 $COMP(size_pdl_destroy) = $COMP(ind_pdl_destroy) = 0;
@@ -638,6 +637,8 @@ switch(ind_pdl->datatype) {
   $COMP(nitems) = nitems;
   $COMP(itdim) = ind_pdl->ndims ? ind_pdl->ndims - 1 : 0;
   $DOCOMPALLOC();
+EOF
+    pp_line_numbers(__LINE__, <<'EOF'),
 }
 
 /***
@@ -797,9 +798,8 @@ if ($COMP(ind_pdl_destroy))
   PDL->destroy(ind_pdl); /* finished with our copy */
 if ($COMP(size_pdl_destroy))
   PDL->destroy(size_pdl); /* finished with our copy */
-EOD-MakeComp
-
-        RedoDims => pp_line_numbers(__LINE__, <<'EOD-RedoDims'),
+EOF
+  RedoDims => pp_line_numbers(__LINE__, <<'EOD-RedoDims'),
 PDL_Indx stdim = $PDL(PARENT)->ndims - $COMP(rdim);
 PDL_Indx dim,inc;
 PDL_Indx i,rdvalid;
@@ -861,7 +861,7 @@ $PDL(CHILD)->datatype = $PDL(PARENT)->datatype;
 $SETDIMS();
 EOD-RedoDims
 
-        EquivCPOffsCode => pp_line_numbers(__LINE__, <<'EOD-EquivCPOffsCode'),
+  EquivCPOffsCode => pp_line_numbers(__LINE__, <<'EOD-EquivCPOffsCode'),
 PDL_Indx *ip;  /* vector iterator */
 PDL_Indx *sp; /* size vector including stdims */
 PDL_Indx *coords;     /* current coordinates */
@@ -1682,7 +1682,7 @@ EOD
 pp_add_exported('', 'using meshgrid');
 
 pp_def('lags',
-        Doc => <<'EOD',
+  Doc => <<'EOD',
 =for ref
 
 Returns an ndarray of lags to parent.
@@ -1712,43 +1712,45 @@ negative and will then be counted from the last dim backwards
 in the usual way (-1 = last dim).
 =cut
 EOD
-        AffinePriv => 1,
-        OtherPars => join('', map "PDL_Indx $_;", qw(nthdim step nlags)),
-        RedoDims => pp_line_numbers(__LINE__, <<'EOF'),
-                PDL_Indx i;
-                if ($COMP(nthdim) < 0)  /* the usual conventions */
-                   $COMP(nthdim) += $PDL(PARENT)->ndims;
-                if ($COMP(nthdim) < 0 || $COMP(nthdim) >= $PDL(PARENT)->ndims)
-                   $CROAK("dim out of range");
-                if ($COMP(nlags) < 1)
-                   $CROAK("number of lags must be positive");
-                if ($COMP(step) < 1)
-                   $CROAK("step must be positive");
-                $PRIV(offs) = 0;
-                $SETNDIMS($PDL(PARENT)->ndims+1);
-                $DOPRIVALLOC();
-                for(i=0; i<$COMP(nthdim); i++) {
-                        $PDL(CHILD)->dims[i] = $PDL(PARENT)->dims[i];
-                        $PRIV(incs)[i] = $PDL(PARENT)->dimincs[i];
-                }
-                $PDL(CHILD)->dims[i] = $PDL(PARENT)->dims[i] - $COMP(step) * ($COMP(nlags)-1);
-                if ($PDL(CHILD)->dims[i] < 1)
-                  $CROAK("product of step size and number of lags too large");
-                $PDL(CHILD)->dims[i+1] = $COMP(nlags);
-                $PRIV(incs)[i] = ($PDL(PARENT)->dimincs[i]);
-                $PRIV(incs)[i+1] = - $PDL(PARENT)->dimincs[i] * $COMP(step);
-                $PRIV(offs) += ($PDL(CHILD)->dims[i+1] - 1) * (-$PRIV(incs)[i+1]);
-                i++;
-                for(; i<$PDL(PARENT)->ndims; i++) {
-                        $PDL(CHILD)->dims[i+1] = $PDL(PARENT)->dims[i];
-                        $PRIV(incs)[i+1] = $PDL(PARENT)->dimincs[i];
-                }
-                $SETDIMS();
+  AffinePriv => 1,
+  OtherPars => join('', map "PDL_Indx $_;", qw(nthdim step nlags)),
+  RedoDims => pp_line_numbers(__LINE__, <<'EOF') .
+PDL_Indx i;
+if ($COMP(nthdim) < 0)  /* the usual conventions */
+   $COMP(nthdim) += $PDL(PARENT)->ndims;
+if ($COMP(nthdim) < 0 || $COMP(nthdim) >= $PDL(PARENT)->ndims)
+   $CROAK("dim out of range");
+if ($COMP(nlags) < 1)
+   $CROAK("number of lags must be positive");
+if ($COMP(step) < 1)
+   $CROAK("step must be positive");
+$PRIV(offs) = 0;
+$SETNDIMS($PDL(PARENT)->ndims+1);
+$DOPRIVALLOC();
+EOF
+    pp_line_numbers(__LINE__, <<'EOF'),
+for(i=0; i<$COMP(nthdim); i++) {
+  $PDL(CHILD)->dims[i] = $PDL(PARENT)->dims[i];
+  $PRIV(incs)[i] = $PDL(PARENT)->dimincs[i];
+}
+$PDL(CHILD)->dims[i] = $PDL(PARENT)->dims[i] - $COMP(step) * ($COMP(nlags)-1);
+if ($PDL(CHILD)->dims[i] < 1)
+  $CROAK("product of step size and number of lags too large");
+$PDL(CHILD)->dims[i+1] = $COMP(nlags);
+$PRIV(incs)[i] = ($PDL(PARENT)->dimincs[i]);
+$PRIV(incs)[i+1] = - $PDL(PARENT)->dimincs[i] * $COMP(step);
+$PRIV(offs) += ($PDL(CHILD)->dims[i+1] - 1) * (-$PRIV(incs)[i+1]);
+i++;
+for(; i<$PDL(PARENT)->ndims; i++) {
+  $PDL(CHILD)->dims[i+1] = $PDL(PARENT)->dims[i];
+  $PRIV(incs)[i+1] = $PDL(PARENT)->dimincs[i];
+}
+$SETDIMS();
 EOF
 );
 
 pp_def('splitdim',
-        Doc => <<'EOD',
+  Doc => <<'EOD',
 =for ref
 
 Splits a dimension in the parent ndarray (opposite of L<clump|PDL::Core/clump>).
@@ -1768,67 +1770,72 @@ the expression
 is always true (C<m> has to be less than 3).
 =cut
 EOD
-        OtherPars => join('', map "PDL_Indx $_;", qw(nthdim nsp)),
-        AffinePriv => 1,
-        RedoDims => pp_line_numbers(__LINE__, <<'EOF'),
-                PDL_Indx i = $COMP(nthdim);
-                PDL_Indx nsp = $COMP(nsp);
-                if(nsp == 0) {$CROAK("Cannot split to 0\n");}
-                if (i < 0)
-                        i = $COMP(nthdim) += $PDL(PARENT)->ndims;
-                if (i < 0 || i >= $PDL(PARENT)->ndims)
-                        $CROAK("nthdim %"IND_FLAG" after adjusting for negative must not be negative or greater or equal to number of dims %"IND_FLAG"\n",
-                                i, $PDL(PARENT)->ndims);
-                if (nsp > $PDL(PARENT)->dims[i])
-                        $CROAK("nsp %"IND_FLAG" cannot be greater than dim %"IND_FLAG"\n",
-                                nsp, $PDL(PARENT)->dims[i]);
-                if (($PDL(PARENT)->dims[i] % nsp) != 0)
-                        $CROAK("nsp %"IND_FLAG" non-divisible into dim %"IND_FLAG"\n",
-                                nsp, $PDL(PARENT)->dims[i]);
-                $PRIV(offs) = 0;
-                $SETNDIMS($PDL(PARENT)->ndims+1);
-                $DOPRIVALLOC();
-                for(i=0; i<$COMP(nthdim); i++) {
-                        $PDL(CHILD)->dims[i] = $PDL(PARENT)->dims[i];
-                        $PRIV(incs)[i] = $PDL(PARENT)->dimincs[i];
-                }
-                $PDL(CHILD)->dims[i] = $COMP(nsp);
-                $PDL(CHILD)->dims[i+1] = $PDL(PARENT)->dims[i] / $COMP(nsp);
-                $PRIV(incs)[i] = $PDL(PARENT)->dimincs[i];
-                $PRIV(incs)[i+1] = $PDL(PARENT)->dimincs[i] * $COMP(nsp);
-                i++;
-                for(; i<$PDL(PARENT)->ndims; i++) {
-                        $PDL(CHILD)->dims[i+1] = $PDL(PARENT)->dims[i];
-                        $PRIV(incs)[i+1] = $PDL(PARENT)->dimincs[i];
-                }
-                $SETDIMS();
+  OtherPars => join('', map "PDL_Indx $_;", qw(nthdim nsp)),
+  AffinePriv => 1,
+  RedoDims => pp_line_numbers(__LINE__, <<'EOF') .
+PDL_Indx i = $COMP(nthdim);
+PDL_Indx nsp = $COMP(nsp);
+if(nsp == 0) {$CROAK("Cannot split to 0\n");}
+if (i < 0)
+  i = $COMP(nthdim) += $PDL(PARENT)->ndims;
+if (i < 0 || i >= $PDL(PARENT)->ndims)
+  $CROAK("nthdim %"IND_FLAG" after adjusting for negative must not be negative or greater or equal to number of dims %"IND_FLAG"\n",
+          i, $PDL(PARENT)->ndims);
+if (nsp > $PDL(PARENT)->dims[i])
+  $CROAK("nsp %"IND_FLAG" cannot be greater than dim %"IND_FLAG"\n",
+          nsp, $PDL(PARENT)->dims[i]);
+if (($PDL(PARENT)->dims[i] % nsp) != 0)
+  $CROAK("nsp %"IND_FLAG" non-divisible into dim %"IND_FLAG"\n",
+          nsp, $PDL(PARENT)->dims[i]);
+$PRIV(offs) = 0;
+$SETNDIMS($PDL(PARENT)->ndims+1);
+$DOPRIVALLOC();
+EOF
+    pp_line_numbers(__LINE__, <<'EOF'),
+for(i=0; i<$COMP(nthdim); i++) {
+  $PDL(CHILD)->dims[i] = $PDL(PARENT)->dims[i];
+  $PRIV(incs)[i] = $PDL(PARENT)->dimincs[i];
+}
+$PDL(CHILD)->dims[i] = $COMP(nsp);
+$PDL(CHILD)->dims[i+1] = $PDL(PARENT)->dims[i] / $COMP(nsp);
+$PRIV(incs)[i] = $PDL(PARENT)->dimincs[i];
+$PRIV(incs)[i+1] = $PDL(PARENT)->dimincs[i] * $COMP(nsp);
+i++;
+for(; i<$PDL(PARENT)->ndims; i++) {
+  $PDL(CHILD)->dims[i+1] = $PDL(PARENT)->dims[i];
+  $PRIV(incs)[i+1] = $PDL(PARENT)->dimincs[i];
+}
+$SETDIMS();
 EOF
 );
 
 my $rotate_code = pp_line_numbers(__LINE__, <<'EOF');
-        PDL_Indx n_size = $SIZE(n), j = $shift() % n_size;
-        if (j < 0) j += n_size;
-        loop (n) %{
-            if (j == n_size) j = 0;
+PDL_Indx n_size = $SIZE(n), j = $shift() % n_size;
+if (j < 0) j += n_size;
+loop (n) %{
+  if (j == n_size) j = 0;
 EOF
 pp_def('rotate',
-        GenericTypes => [ppdefs_all],
-        Doc => 'Shift vector elements along with wrap.',
-        Pars=>'x(n); indx shift(); [oca]y(n)',
-        HandleBad => 1,
-        RedoDimsCode=>'if ($SIZE(n) == 0) $CROAK("can not shift zero size ndarray");',
-        Code=>$rotate_code.'
-            $y(n=>j++) = $x();
-        %}',
-        BackCode=>$rotate_code.'
-            $x() = $y(n=>j++);
-        %}
-        '
+  GenericTypes => [ppdefs_all],
+  Doc => 'Shift vector elements along with wrap.',
+  Pars=>'x(n); indx shift(); [oca]y(n)',
+  HandleBad => 1,
+  RedoDimsCode => pp_line_numbers(__LINE__, <<'EOF'),
+if ($SIZE(n) == 0) $CROAK("can not shift zero size ndarray");
+EOF
+  Code => $rotate_code.pp_line_numbers(__LINE__, <<'EOF'),
+  $y(n=>j++) = $x();
+%}
+EOF
+  BackCode => $rotate_code.pp_line_numbers(__LINE__, <<'EOF'),
+  $x() = $y(n=>j++);
+%}
+EOF
 );
 
 # This is a bit tricky. Hope I haven't missed any cases.
 pp_def('broadcastI',
-        Doc => <<'EOD',
+  Doc => <<'EOD',
 =for ref
 
 internal
@@ -1839,104 +1846,105 @@ Put some dimensions to a broadcastid.
 
  $y = $x->broadcastI(0,1,5); # broadcast over dims 1,5 in id 1
 EOD
-        AffinePriv => 1,
-        OtherPars => "PDL_Indx id; PDL_Indx whichdims[]",
-        Comp => 'PDL_Indx nrealwhichdims',
-        MakeComp => pp_line_numbers(__LINE__, <<'EOF'),
-                PDL_Indx i,j;
-                $COMP(nrealwhichdims) = 0;
-                for(i=0; i<$COMP(whichdims_count); i++) {
-                        for(j=i+1; j<$COMP(whichdims_count); j++)
-                                if($COMP(whichdims)[i] == $COMP(whichdims)[j] &&
-                                   $COMP(whichdims)[i] != -1) {
-                                $CROAK("duplicate arg %"IND_FLAG" %"IND_FLAG" %"IND_FLAG"",
-                                        i,j,$COMP(whichdims)[i]);
-                        }
-                        if($COMP(whichdims)[i] != -1) {
-                                $COMP(nrealwhichdims) ++;
-                        }
-                }
+  AffinePriv => 1,
+  OtherPars => "PDL_Indx id; PDL_Indx whichdims[]",
+  Comp => 'PDL_Indx nrealwhichdims',
+  MakeComp => pp_line_numbers(__LINE__, <<'EOF'),
+PDL_Indx i,j;
+$COMP(nrealwhichdims) = 0;
+for (i=0; i<$COMP(whichdims_count); i++) {
+  for (j=i+1; j<$COMP(whichdims_count); j++)
+    if ($COMP(whichdims)[i] == $COMP(whichdims)[j] && $COMP(whichdims)[i] != -1)
+      $CROAK("duplicate arg %"IND_FLAG" %"IND_FLAG" %"IND_FLAG"",
+        i,j,$COMP(whichdims)[i]);
+  if ($COMP(whichdims)[i] != -1)
+    $COMP(nrealwhichdims) ++;
+}
 EOF
-        RedoDims => pp_line_numbers(__LINE__, <<'EOF'),
-                PDL_Indx nthc,i,j,flag;
-                $SETNDIMS($PDL(PARENT)->ndims);
-                $DOPRIVALLOC();
-                $PRIV(offs) = 0;
-                nthc=0;
-                for(i=0; i<$PDL(PARENT)->ndims; i++) {
-                        flag=0;
-                        if($PDL(PARENT)->nbroadcastids > $COMP(id) && $COMP(id) >= 0 &&
-                           i == $PDL(PARENT)->broadcastids[$COMP(id])) {
-                           nthc += $COMP(whichdims_count);
-                        }
-                        for(j=0; j<$COMP(whichdims_count); j++) {
-                                if($COMP(whichdims)[j] == i) {flag=1; break;}
-                        }
-                        if(flag) {
-                                continue;
-                        }
-                        $PDL(CHILD)->dims[nthc] = $PDL(PARENT)->dims[i];
-                        $PRIV(incs)[nthc] = $PDL(PARENT)->dimincs[i];
-                        nthc++;
-                }
-                for(i=0; i<$COMP(whichdims_count); i++) {
-                        PDL_Indx cdim,pdim;
-                        cdim = i +
-                         ($PDL(PARENT)->nbroadcastids > $COMP(id) && $COMP(id) >= 0?
-                          $PDL(PARENT)->broadcastids[$COMP(id)] : $PDL(PARENT)->ndims)
-                          - $COMP(nrealwhichdims);
-                        pdim = $COMP(whichdims)[i];
-                        if(pdim == -1) {
-                                $PDL(CHILD)->dims[cdim] = 1;
-                                $PRIV(incs)[cdim] = 0;
-                        } else {
-                                $PDL(CHILD)->dims[cdim] = $PDL(PARENT)->dims[pdim];
-                                $PRIV(incs)[cdim] = $PDL(PARENT)->dimincs[pdim];
-                        }
-                }
-                $SETDIMS();
-                PDL_RETERROR(PDL_err, PDL->reallocbroadcastids($PDL(CHILD),
-                                PDLMAX($COMP(id)+1, $PDL(PARENT)->nbroadcastids)));
-                for(i=0; i<$PDL(CHILD)->nbroadcastids-1; i++) {
-                        $PDL(CHILD)->broadcastids[i] =
-                         ($PDL(PARENT)->nbroadcastids > i ?
-                          $PDL(PARENT)->broadcastids[i] : $PDL(PARENT)->ndims) +
-                         (i <= $COMP(id) ? - $COMP(nrealwhichdims) :
-                          $COMP(whichdims_count) - $COMP(nrealwhichdims));
-                }
-                $PDL(CHILD)->broadcastids[$PDL(CHILD)->nbroadcastids-1] = $PDL(CHILD)->ndims;
+  RedoDims => pp_line_numbers(__LINE__, <<'EOF') .
+PDL_Indx nthc,i,j,flag;
+$SETNDIMS($PDL(PARENT)->ndims);
+$DOPRIVALLOC();
+EOF
+    pp_line_numbers(__LINE__, <<'EOF'),
+$PRIV(offs) = 0;
+nthc=0;
+for (i=0; i<$PDL(PARENT)->ndims; i++) {
+  flag=0;
+  if ($PDL(PARENT)->nbroadcastids > $COMP(id) && $COMP(id) >= 0 &&
+    i == $PDL(PARENT)->broadcastids[$COMP(id])) {
+    nthc += $COMP(whichdims_count);
+  }
+  for (j=0; j<$COMP(whichdims_count); j++) {
+    if($COMP(whichdims)[j] == i) {flag=1; break;}
+  }
+  if (flag) {
+    continue;
+  }
+  $PDL(CHILD)->dims[nthc] = $PDL(PARENT)->dims[i];
+  $PRIV(incs)[nthc] = $PDL(PARENT)->dimincs[i];
+  nthc++;
+}
+for(i=0; i<$COMP(whichdims_count); i++) {
+  PDL_Indx cdim,pdim;
+  cdim = i +
+    ($PDL(PARENT)->nbroadcastids > $COMP(id) && $COMP(id) >= 0?
+     $PDL(PARENT)->broadcastids[$COMP(id)] : $PDL(PARENT)->ndims)
+     - $COMP(nrealwhichdims);
+  pdim = $COMP(whichdims)[i];
+  if(pdim == -1) {
+    $PDL(CHILD)->dims[cdim] = 1;
+    $PRIV(incs)[cdim] = 0;
+  } else {
+    $PDL(CHILD)->dims[cdim] = $PDL(PARENT)->dims[pdim];
+    $PRIV(incs)[cdim] = $PDL(PARENT)->dimincs[pdim];
+  }
+}
+$SETDIMS();
+PDL_RETERROR(PDL_err, PDL->reallocbroadcastids($PDL(CHILD),
+  PDLMAX($COMP(id)+1, $PDL(PARENT)->nbroadcastids)));
+for (i=0; i<$PDL(CHILD)->nbroadcastids-1; i++) {
+   $PDL(CHILD)->broadcastids[i] =
+     ($PDL(PARENT)->nbroadcastids > i ?
+      $PDL(PARENT)->broadcastids[i] : $PDL(PARENT)->ndims) +
+     (i <= $COMP(id) ? - $COMP(nrealwhichdims) :
+     $COMP(whichdims_count) - $COMP(nrealwhichdims));
+}
+$PDL(CHILD)->broadcastids[$PDL(CHILD)->nbroadcastids-1] = $PDL(CHILD)->ndims;
 EOF
 );
 
 pp_def('unbroadcast',
-        Doc => <<'EOD',
+  Doc => <<'EOD',
 =for ref
 
 All broadcasted dimensions are made real again.
 
-See [TBD Doc] for details and examples.
+See L<PDL::Indexing> for details and examples.
 =cut
 EOD
-        AffinePriv => 1,
-        OtherPars => 'PDL_Indx atind;',
-        RedoDims => pp_line_numbers(__LINE__, <<'EOF'),
-                PDL_Indx i;
-                $SETNDIMS($PDL(PARENT)->ndims);
-                $DOPRIVALLOC();
-                $PRIV(offs) = 0;
-                for(i=0; i<$PDL(PARENT)->ndims; i++) {
-                        PDL_Indx corc;
-                        if(i<$COMP(atind)) {
-                                corc = i;
-                        } else if(i < $PDL(PARENT)->broadcastids[0]) {
-                                corc = i + $PDL(PARENT)->ndims-$PDL(PARENT)->broadcastids[0];
-                        } else {
-                                corc = i - $PDL(PARENT)->broadcastids[0] + $COMP(atind);
-                        }
-                        $PDL(CHILD)->dims[corc] = $PDL(PARENT)->dims[i];
-                        $PRIV(incs)[corc] = $PDL(PARENT)->dimincs[i];
-                }
-                $SETDIMS();
+  AffinePriv => 1,
+  OtherPars => 'PDL_Indx atind;',
+  RedoDims => pp_line_numbers(__LINE__, <<'EOF') .
+$SETNDIMS($PDL(PARENT)->ndims);
+$DOPRIVALLOC();
+EOF
+  pp_line_numbers(__LINE__, <<'EOF'),
+$PRIV(offs) = 0;
+PDL_Indx i;
+for(i=0; i<$PDL(PARENT)->ndims; i++) {
+  PDL_Indx corc;
+  if(i<$COMP(atind)) {
+    corc = i;
+  } else if(i < $PDL(PARENT)->broadcastids[0]) {
+    corc = i + $PDL(PARENT)->ndims-$PDL(PARENT)->broadcastids[0];
+  } else {
+    corc = i - $PDL(PARENT)->broadcastids[0] + $COMP(atind);
+  }
+  $PDL(CHILD)->dims[corc] = $PDL(PARENT)->dims[i];
+  $PRIV(incs)[corc] = $PDL(PARENT)->dimincs[i];
+}
+$SETDIMS();
 EOF
 );
 
@@ -2102,7 +2110,7 @@ EOD
 # front-end), but it is serviceable.
 #  --CED 12-Sep-2013
 pp_def('slice',
-        Doc => <<'EOD-slice',
+  Doc => <<'EOD-slice',
 =for example
 
   $slice = $data->slice([2,3],'x',[2,2,0],"-1:1:-1", "*3");
@@ -2259,7 +2267,7 @@ direct slicing even though the syntax is convenient.
  $x->slice([3,1]);
  $x->slice([-2,1]);
 EOD-slice
-        PMCode => pp_line_numbers(__LINE__, <<'EOD-slice'),
+  PMCode => pp_line_numbers(__LINE__, <<'EOD-slice'),
 sub PDL::slice :lvalue {
     my ($source, @others) = @_;
     for my $i(0..$#others) {
@@ -2296,7 +2304,7 @@ sub PDL::slice :lvalue {
     $o;
 }
 EOD-slice
-        OtherPars => 'pdl_slice_args *arglist;',
+  OtherPars => 'pdl_slice_args *arglist;',
 #
 # Comp stash definitions:
 #  nargs - number of args in original call
@@ -2308,113 +2316,114 @@ EOD-slice
 #  inc[]    - maps argno to increment of slice range
 #  end[]    - maps argno to end index of slice range (inclusive)
 #
-        Comp => 'PDL_Indx nargs;
-                 PDL_Indx odim[$COMP(nargs)];
-                 PDL_Indx idim[$COMP(nargs)];
-                 PDL_Indx idim_top;
-                 PDL_Indx odim_top;
-                 PDL_Indx start[$COMP(nargs)];
-                 PDL_Indx inc[$COMP(nargs)];
-                 PDL_Indx end[$COMP(nargs)];
-                 ',
-        AffinePriv => 1,
-        MakeComp => pp_line_numbers(__LINE__, <<'SLICE-MC'),
-                PDL_Indx nargs = 0;
-                pdl_slice_args *argsptr = arglist;
-                while (argsptr) nargs++, argsptr = argsptr->next;
-                $COMP(nargs) = nargs;
-                $DOCOMPALLOC();
-                PDL_Indx i, idim, odim;
-                argsptr = arglist;
-                for(odim=idim=i=0; i<nargs; i++) {
-                  /* Copy parsed values into the limits */
-                  $COMP(start)[i] = argsptr->start;
-                  $COMP(end)[i]   = argsptr->end;
-                  $COMP(inc)[i]   = argsptr->inc;
-                  /* Deal with dimensions */
-                  $COMP(odim)[i]  = argsptr->squish ? -1 : odim++;
-                  $COMP(idim)[i]  = argsptr->dummy ? -1 : idim++;
-                  argsptr = argsptr->next;
-                } /* end of arg-parsing loop */
-                $COMP(idim_top) = idim;
-                $COMP(odim_top) = odim;
-SLICE-MC
-           RedoDims => pp_line_numbers(__LINE__, <<'EOF'),
-                  PDL_Indx i;
-                  PDL_Indx o_ndims_extra = PDLMAX(0, $PDL(PARENT)->ndims - $COMP(idim_top));
+  Comp => 'PDL_Indx nargs;
+           PDL_Indx odim[$COMP(nargs)];
+           PDL_Indx idim[$COMP(nargs)];
+           PDL_Indx idim_top;
+           PDL_Indx odim_top;
+           PDL_Indx start[$COMP(nargs)];
+           PDL_Indx inc[$COMP(nargs)];
+           PDL_Indx end[$COMP(nargs)];
+  ',
+  AffinePriv => 1,
+  MakeComp => pp_line_numbers(__LINE__, <<'EOF') .
+PDL_Indx nargs = 0;
+pdl_slice_args *argsptr = arglist;
+while (argsptr) nargs++, argsptr = argsptr->next;
+$COMP(nargs) = nargs;
+$DOCOMPALLOC();
+EOF
+    pp_line_numbers(__LINE__, <<'EOF'),
+PDL_Indx i, idim, odim;
+argsptr = arglist;
+for(odim=idim=i=0; i<nargs; i++) {
+  /* Copy parsed values into the limits */
+  $COMP(start)[i] = argsptr->start;
+  $COMP(end)[i]   = argsptr->end;
+  $COMP(inc)[i]   = argsptr->inc;
+  /* Deal with dimensions */
+  $COMP(odim)[i]  = argsptr->squish ? -1 : odim++;
+  $COMP(idim)[i]  = argsptr->dummy ? -1 : idim++;
+  argsptr = argsptr->next;
+} /* end of arg-parsing loop */
+$COMP(idim_top) = idim;
+$COMP(odim_top) = odim;
+EOF
+  RedoDims => pp_line_numbers(__LINE__, <<'EOF') .
+PDL_Indx i;
+PDL_Indx o_ndims_extra = PDLMAX(0, $PDL(PARENT)->ndims - $COMP(idim_top));
+/* slurped dims from the arg parsing, plus any extra broadcast dims */
+$SETNDIMS( $COMP(odim_top) + o_ndims_extra );
+$DOPRIVALLOC();
+EOF
+    pp_line_numbers(__LINE__, <<'EOF'),
+$PRIV(offs) = 0;  /* Offset vector to start of slice */
+for(i=0; i<$COMP(nargs); i++) {
+  /** Belt-and-suspenders **/
+  if (($COMP(idim)[i] < 0)  && ($COMP(odim)[i] < 0))
+    $CROAK("Hmmm, both dummy and squished -- this can never happen.  I quit.");
+  /** First handle dummy dims since there's no input from the parent **/
+  if ($COMP(idim)[i] < 0) {
+    /* dummy dim - offset or diminc. */
+    $PDL(CHILD)->dims[ $COMP(odim)[i] ] = $COMP(end)[i] - $COMP(start)[i] + 1;
+    $PRIV(incs)[ $COMP(odim)[i] ] = 0;
+  } else {
+    /** This is not a dummy dim -- deal with a regular slice along it.     **/
+    /** Get parent dim size for this idim, and/or allow permissive slicing **/
+    PDL_Indx pdsize = $COMP(idim)[i] < $PDL(PARENT)->ndims ?
+      $PDL(PARENT)->dims[$COMP(idim)[i]] : 1;
+    PDL_Indx start = $COMP(start)[i];
+    PDL_Indx end = $COMP(end)[i];
+    if (
+      /** Trap special case: full slices of an empty dim are empty **/
+      (pdsize==0 && start==0 && end==-1 && ($COMP(inc)[i] == 0 || $COMP(inc)[i] == 1))
+      ||
+      /* the values given when PDL::slice gets empty ndarray for index */
+      (start==1 && end==0 && $COMP(inc)[i] == 1)
+    ) {
+      $PDL(CHILD)->dims[$COMP(odim)[i]] = 0;
+      $PRIV(incs)[$COMP(odim)[i]] = 0;
+    } else {
+      /** Regularize and bounds-check the start location **/
+      if (start < 0)
+        start += pdsize;
+      if (start < 0 || start >= pdsize) {
+        if (i >= $PDL(PARENT)->ndims) {
+          $CROAK("slice has too many dims (indexes dim %"IND_FLAG"; highest is %"IND_FLAG")",i,$PDL(PARENT)->ndims-1);
+        } else {
+          $CROAK("slice starts out of bounds in pos %"IND_FLAG" (start is %"IND_FLAG"; end is %"IND_FLAG"; inc is %"IND_FLAG"; source dim %"IND_FLAG" runs 0 to %"IND_FLAG")",i,start,end,$COMP(inc)[i],$COMP(idim)[i],pdsize-1);
+        }
+      }
+      if ($COMP(odim)[i] < 0) {
+        /* squished dim - just update the offset. */
+        /* start is always defined and regularized if we are here here, since */
+        /* both idim[i] and odim[i] can't be <0 */
+        $PRIV(offs) += start * $PDL(PARENT)->dimincs[ $COMP(idim)[i] ];
+      } else /* normal operation */ {
+        /** Regularize and bounds-check the end location **/
+        if (end<0) end += pdsize;
+        if (end < 0 || end >= pdsize)
+          $CROAK("slice ends out of bounds in pos %"IND_FLAG" (end is %"IND_FLAG"; source dim %"IND_FLAG" runs 0 to %"IND_FLAG")",i,end,$COMP(idim)[i],pdsize-1);
+        /* regularize inc */
+        PDL_Indx inc = $COMP(inc)[i];
+        if (!inc)
+          inc = (start <= end) ? 1 : -1;
+        $PDL(CHILD)->dims[ $COMP(odim)[i] ] = PDLMAX(0, (end - start + inc) / inc);
+        $PRIV(incs)[ $COMP(odim)[i] ] = $PDL(PARENT)->dimincs[ $COMP(idim)[i] ] * inc;
+        $PRIV(offs) += start * $PDL(PARENT)->dimincs[ $COMP(idim)[i] ];
+      } /* end of normal slice case */
+    } /* end of trapped strange slice case */
+  } /* end of non-dummy slice case */
+} /* end of nargs loop */
 
-                  /* slurped dims from the arg parsing, plus any extra broadcast dims */
-                  $SETNDIMS( $COMP(odim_top) + o_ndims_extra );
-                  $DOPRIVALLOC();
-                  $PRIV(offs) = 0;  /* Offset vector to start of slice */
+/* Now fill in broadcast dimensions as needed.  idim and odim persist from the parsing loop */
+/* up above. */
+for(i=0; i<o_ndims_extra; i++) {
+$PDL(CHILD)->dims[ $COMP(odim_top) + i ] = $PDL(PARENT)->dims[ $COMP(idim_top) + i ];
+$PRIV(incs)[ $COMP(odim_top) + i ] = $PDL(PARENT)->dimincs[ $COMP(idim_top) + i ];
+}
 
-                  for(i=0; i<$COMP(nargs); i++) {
-                      /** Belt-and-suspenders **/
-                      if (($COMP(idim)[i] < 0)  && ($COMP(odim)[i] < 0))
-                        $CROAK("Hmmm, both dummy and squished -- this can never happen.  I quit.");
-
-                      /** First handle dummy dims since there's no input from the parent **/
-                      if ($COMP(idim)[i] < 0) {
-                         /* dummy dim - offset or diminc. */
-                         $PDL(CHILD)->dims[ $COMP(odim)[i] ] = $COMP(end)[i] - $COMP(start)[i] + 1;
-                         $PRIV(incs)[ $COMP(odim)[i] ] = 0;
-                      } else {
-                        /** This is not a dummy dim -- deal with a regular slice along it.     **/
-                        /** Get parent dim size for this idim, and/or allow permissive slicing **/
-			PDL_Indx pdsize = $COMP(idim)[i] < $PDL(PARENT)->ndims ?
-			    $PDL(PARENT)->dims[$COMP(idim)[i]] : 1;
-			PDL_Indx start = $COMP(start)[i];
-			PDL_Indx end = $COMP(end)[i];
-			if (
-			  /** Trap special case: full slices of an empty dim are empty **/
-                          (pdsize==0 && start==0 && end==-1 && ($COMP(inc)[i] == 0 || $COMP(inc)[i] == 1))
-                          ||
-                          /* the values given when PDL::slice gets empty ndarray for index */
-                          (start==1 && end==0 && $COMP(inc)[i] == 1)
-                        ) {
-			  $PDL(CHILD)->dims[$COMP(odim)[i]] = 0;
-			  $PRIV(incs)[$COMP(odim)[i]] = 0;
-			} else {
-			  /** Regularize and bounds-check the start location **/
-			  if (start < 0)
-			    start += pdsize;
-			  if (start < 0 || start >= pdsize) {
-			    if (i >= $PDL(PARENT)->ndims) {
-			      $CROAK("slice has too many dims (indexes dim %"IND_FLAG"; highest is %"IND_FLAG")",i,$PDL(PARENT)->ndims-1);
-			    } else {
-			      $CROAK("slice starts out of bounds in pos %"IND_FLAG" (start is %"IND_FLAG"; end is %"IND_FLAG"; inc is %"IND_FLAG"; source dim %"IND_FLAG" runs 0 to %"IND_FLAG")",i,start,end,$COMP(inc)[i],$COMP(idim)[i],pdsize-1);
-			    }
-			  }
-			  if ($COMP(odim)[i] < 0) {
-			    /* squished dim - just update the offset. */
-			    /* start is always defined and regularized if we are here here, since */
-			    /* both idim[i] and odim[i] can't be <0 */
-			    $PRIV(offs) += start * $PDL(PARENT)->dimincs[ $COMP(idim)[i] ];
-			  } else /* normal operation */ {
-			    /** Regularize and bounds-check the end location **/
-			    if (end<0) end += pdsize;
-			    if (end < 0 || end >= pdsize)
-			      $CROAK("slice ends out of bounds in pos %"IND_FLAG" (end is %"IND_FLAG"; source dim %"IND_FLAG" runs 0 to %"IND_FLAG")",i,end,$COMP(idim)[i],pdsize-1);
-			    /* regularize inc */
-			    PDL_Indx inc = $COMP(inc)[i];
-			    if (!inc)
-			      inc = (start <= end) ? 1 : -1;
-			    $PDL(CHILD)->dims[ $COMP(odim)[i] ] = PDLMAX(0, (end - start + inc) / inc);
-			    $PRIV(incs)[ $COMP(odim)[i] ] = $PDL(PARENT)->dimincs[ $COMP(idim)[i] ] * inc;
-			    $PRIV(offs) += start * $PDL(PARENT)->dimincs[ $COMP(idim)[i] ];
-			  } /* end of normal slice case */
-			} /* end of trapped strange slice case */
-                      } /* end of non-dummy slice case */
-                  } /* end of nargs loop */
-
-                  /* Now fill in broadcast dimensions as needed.  idim and odim persist from the parsing loop */
-                  /* up above. */
-                  for(i=0; i<o_ndims_extra; i++) {
-                    $PDL(CHILD)->dims[ $COMP(odim_top) + i ] = $PDL(PARENT)->dims[ $COMP(idim_top) + i ];
-                    $PRIV(incs)[ $COMP(odim_top) + i ] = $PDL(PARENT)->dimincs[ $COMP(idim_top) + i ];
-                  }
-
-                $SETDIMS();
+$SETDIMS();
 EOF
 );
 
@@ -2441,7 +2450,7 @@ static int cmp_pdll(const void *a_,const void *b_) {
   return -1;
 }
 END
-  RedoDims => pp_line_numbers(__LINE__, <<'EOF'),
+  RedoDims => pp_line_numbers(__LINE__, <<'EOF') .
 if ($COMP(whichdims)[$COMP(whichdims_count)-1] >= $PDL(PARENT)->ndims)
   $CROAK("last given dim out of range: %"IND_FLAG" > %"IND_FLAG, $COMP(whichdims)[$COMP(whichdims_count)-1], $PDL(PARENT)->ndims-1);
 PDL_Indx nthp, nthc=0, nthd=0, cd = $COMP(whichdims)[0],
@@ -2453,6 +2462,8 @@ for (nthd = 1; nthd < $COMP(whichdims_count); nthd++)
       pdims[cd], pdims[$COMP(whichdims)[nthd]]);
 $SETNDIMS($PDL(PARENT)->ndims-$COMP(whichdims_count)+1);
 $DOPRIVALLOC();
+EOF
+    pp_line_numbers(__LINE__, <<'EOF'),
 $PRIV(offs) = 0;
 for (nthd = 0, nthp = 0; nthp < $PDL(PARENT)->ndims; nthp++) {
   if (!(nthd < $COMP(whichdims_count) && nthp == $COMP(whichdims)[nthd])) {
