@@ -81,7 +81,7 @@ sub new {
       # variable references (strings starting with $) and
       # loops (array references, 1. item = variable.
       my ( $broadcastloops, $coderef, $sizeprivs ) =
-          $this->separate_code( "{$c}" );
+          $this->separate_code($c);
       # Now, if there is no explicit broadcastlooping in the code,
       # enclose everything into it.
       if(!$broadcastloops && !$dont_add_brcloop) {
@@ -228,46 +228,49 @@ my %access2class = (
 );
 
 sub process {
-    my ($this, $code, $stack_ref, $broadcastloops_ref, $sizeprivs) = @_;
-    while($code) {
-	# Parse next statement
-	$code =~ s/^(.*?) # First, some noise is allowed. This may be bad.
-	    ( \$(ISBAD|ISGOOD|SETBAD)\s*\(\s*\$?[a-zA-Z_]\w*\s*\([^)]*\)\s*\)   # $ISBAD($a(..)), ditto for ISGOOD and SETBAD
-	        |\$[a-zA-Z_]\w*\s*\([^)]*\)  # $a(...): access
-		|\bloop\s*\([^)]+\)\s*%\{   # loop(..) %{
-		|\btypes\s*\([^)]+\)\s*%\{  # types(..) %{
-		|\b(?:thread|broadcast)loop\s*%\{         # broadcastloop %{
-		|%}                        # %}
-		|$)//xs
-		    or confess("Invalid program $code");
-	my $control = $2;
-	# Store the user code.
-	# Some day we shall parse everything.
-	push @{$stack_ref->[-1]},$1;
-	# Then, our control.
-	if (!$control) { print("No \$2!\n") if $::PP_VERBOSE; next; }
-	if($control =~ /^loop\s*\(([^)]+)\)\s*%\{/) {
-	    my $ob = PDL::PP::Loop->new([split ',',$1], $sizeprivs,$this);
-	    print "SIZEPRIVSXX: $sizeprivs,",(join ',',%$sizeprivs),"\n" if $::PP_VERBOSE;
-	    push @{$stack_ref->[-1]},$ob;
-	    push @$stack_ref,$ob;
-	} elsif($control =~ /^types\s*\(([^)]+)\)\s*%\{/) {
-	    my $ob = PDL::PP::Types->new($1,$this);
-	    push @{$stack_ref->[-1]},$ob;
-	    push @$stack_ref,$ob;
-	} elsif($control =~ /^(?:thread|broadcast)loop\s*%\{/) {
-	    my $ob = PDL::PP::BroadcastLoop->new;
-	    push @{$stack_ref->[-1]},$ob;
-	    push @$stack_ref,$ob;
-	    $$broadcastloops_ref++;
-	} elsif($control =~ /^%}/) {
-	    pop @$stack_ref;
-	} else {
-	    my ($rest, @add) = $this->expand($control.$code);
-	    push @{$stack_ref->[-1]}, @add;
-	    $code = $rest;
-	}
-    } # while: $code
+  my ($this, $code, $stack_ref, $broadcastloops_ref, $sizeprivs) = @_;
+  while($code =~ /\S/) {
+    # Parse next statement
+    $code =~ s/^(.*?) # First, some noise is allowed. This may be bad.
+      ( \$(ISBAD|ISGOOD|SETBAD)\s*\(\s*\$?[a-zA-Z_]\w*\s*\([^)]*\)\s*\)   # $ISBAD($a(..)), ditto for ISGOOD and SETBAD
+        |\$[a-zA-Z_]\w*\s*\([^)]*\)  # $a(...): access
+        |\bloop\s*\([^)]+\)\s*%\{   # loop(..) %{
+        |\btypes\s*\([^)]+\)\s*%\{  # types(..) %{
+        |\b(?:thread|broadcast)loop\s*%\{         # broadcastloop %{
+        |%}                        # %}
+        |$)//xs
+            or confess("Invalid program $code");
+    my $control = $2;
+    # Store the user code.
+    # Some day we shall parse everything.
+    push @{$stack_ref->[-1]},$1;
+    # Then, our control.
+    if (!$control) {
+      print "No \$2! \$1='$1'\n\$code='$code'\n" if $::PP_VERBOSE;
+      next;
+    }
+    if($control =~ /^loop\s*\(([^)]+)\)\s*%\{/) {
+      my $ob = PDL::PP::Loop->new([split ',',$1], $sizeprivs,$this);
+      print "SIZEPRIVSXX: $sizeprivs,",(join ',',%$sizeprivs),"\n" if $::PP_VERBOSE;
+      push @{$stack_ref->[-1]},$ob;
+      push @$stack_ref,$ob;
+    } elsif($control =~ /^types\s*\(([^)]+)\)\s*%\{/) {
+      my $ob = PDL::PP::Types->new($1,$this);
+      push @{$stack_ref->[-1]},$ob;
+      push @$stack_ref,$ob;
+    } elsif($control =~ /^(?:thread|broadcast)loop\s*%\{/) {
+      my $ob = PDL::PP::BroadcastLoop->new;
+      push @{$stack_ref->[-1]},$ob;
+      push @$stack_ref,$ob;
+      $$broadcastloops_ref++;
+    } elsif($control =~ /^%}/) {
+      pop @$stack_ref;
+    } else {
+      my ($rest, @add) = $this->expand($control.$code);
+      push @{$stack_ref->[-1]}, @add;
+      $code = $rest;
+    }
+  } # while: $code
 }
 
 # my ( $broadcastloops, $coderef, $sizeprivs ) = $this->separate_code( $code );

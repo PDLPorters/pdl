@@ -76,11 +76,10 @@ PDL_LINENO_END
     PDL_LINENO_START
     PDL_BROADCASTLOOP_START_foo_readdata
     PDL_LINENO_END
-        {
+
         PDL_LINENO_START
         something(a_datap);
         PDL_LINENO_END
-        }
     PDL_LINENO_START
     PDL_BROADCASTLOOP_END_foo_readdata
     PDL_LINENO_END
