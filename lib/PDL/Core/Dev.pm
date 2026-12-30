@@ -170,7 +170,7 @@ sub PDL_BOOT {
   my ($symname, $module) = @_;
   $symname ||= 'PDL';
   $module ||= 'The code';
-  return << "EOR";
+  "#line ".(__LINE__+1)." \"lib/PDL/Core/Dev.pm\"\n" . <<EOR;
    perl_require_pv ("PDL/Core.pm"); /* make sure PDL::Core is loaded */
 #ifndef aTHX_
 #define aTHX_

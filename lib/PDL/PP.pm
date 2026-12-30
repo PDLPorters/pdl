@@ -1394,7 +1394,9 @@ $PDL::PP::deftbl =
       sub {
         my ($arg) = @_;
         my ($in, $out) = @$arg;
-        "  PDL_XS_INPLACE($in, $out)\n";
+        PDL::PP::pp_line_numbers(__LINE__, <<EOF);
+  PDL_XS_INPLACE($in, $out)
+EOF
       }),
    PDL::PP::Rule->new("InplaceCode", [qw(Name SignatureObj)],
       'catch inplace flag on non-implementing ops',
