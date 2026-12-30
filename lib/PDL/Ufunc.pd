@@ -516,7 +516,9 @@ sub PDL::${name}_n_ind {
   \$set_out ? \$_[1] = \$c : \$c;
 }
 EOF
-	    RedoDimsCode => 'if($SIZE(m) > $SIZE(n)) $CROAK("m_size > n_size");',
+	    RedoDimsCode => PDL::PP::pp_line_numbers(__LINE__, <<'EOF'),
+if($SIZE(m) > $SIZE(n)) $CROAK("m_size > n_size");
+EOF
 	    Code => pp_line_numbers(__LINE__, <<EOF),
 \$GENERIC() cur = 0; PDL_Indx curind; register PDL_Indx ns = \$SIZE(n);
 \$PDLSTATESETGOOD(c);
@@ -1040,7 +1042,11 @@ sub PDL::$_->[0]pct {
 EOD
 }
 
-sub qsort_returnempty { 'if ($PDL(a)->nvals == 0) return PDL_err;' }
+sub qsort_returnempty {
+  PDL::PP::pp_line_numbers(__LINE__, <<'EOF');
+if ($PDL(a)->nvals == 0) return PDL_err;
+EOF
+}
 
 pp_def('qsort',
     HandleBad => 1,
@@ -1051,7 +1057,7 @@ pp_def('qsort',
 register PDL_Indx nn = PDL_IF_BAD(0,$SIZE(n));
 char is_inplace = ($P(a) == $P(b));
 PDL_IF_BAD(register PDL_Indx nb = $SIZE(n) - 1;,)
-').qsort_returnempty().'
+').qsort_returnempty().PDL::PP::pp_line_numbers(__LINE__-1, '
 PDL_IF_BAD(
 loop(n) %{
   if ($ISGOOD(a())) {
@@ -1068,7 +1074,7 @@ loop(n) %{
 if (!is_inplace) loop(n) %{ $b() = $a(); %}
 )
 if ( nn == 0 ) continue; nn -= 1;
-qsort_$PPSYM() ($P(b), 0, nn);',
+qsort_$PPSYM() ($P(b), 0, nn);'),
     Doc => 'Quicksort a vector into ascending order.',
     BadDoc =>
 '
@@ -1087,14 +1093,14 @@ pp_def('qsorti',
        CHeader => $chdr_qsorti,
        Code => PDL::PP::pp_line_numbers(__LINE__-1, '
 register PDL_Indx nn = PDL_IF_BAD(0,$SIZE(n)-1), nb = $SIZE(n) - 1; (void)nb;
-').qsort_returnempty().'
+').qsort_returnempty().PDL::PP::pp_line_numbers(__LINE__-1, '
 loop(n) %{
   PDL_IF_BAD(if ($ISBAD(a())) { $indx(n=>nb) = n; nb--; }
   else                        { $indx(n=>nn) = n; nn++; } /* play safe since nn used more than once */
   ,$indx() = n;)
 %}
 PDL_IF_BAD(if ( nn == 0 ) continue; nn -= 1;,)
-qsort_ind_$PPSYM() ($P(a), $P(indx), 0, nn);',
+qsort_ind_$PPSYM() ($P(a), $P(indx), 0, nn);'),
        BadDoc =>
 'Bad elements are moved to the end of the array:
 
@@ -1125,7 +1131,7 @@ pp_def('qsortvec',
     Code => PDL::PP::pp_line_numbers(__LINE__-1, '
 register PDL_Indx nn = PDL_IF_BAD(0,$SIZE(m)-1);
 char is_inplace = ($P(a) == $P(b));
-'.qsort_returnempty().'
+').qsort_returnempty().PDL::PP::pp_line_numbers(__LINE__-1, '
 PDL_IF_BAD(register PDL_Indx nb = $SIZE(m) - 1; loop(m) %{
   char allgood_a = 1;
   loop(n) %{ if ( $ISBAD(a()) ) { allgood_a = 0; break; } %}
@@ -1200,7 +1206,7 @@ pp_def('qsortveci',
     Code => PDL::PP::pp_line_numbers(__LINE__-1, '
 register PDL_Indx nn = PDL_IF_BAD(0,$SIZE(m)-1);
 PDL_IF_BAD(register PDL_Indx nb = $SIZE(m) - 1;,)
-'.qsort_returnempty().'
+').qsort_returnempty().PDL::PP::pp_line_numbers(__LINE__-1, '
 loop(m) %{
   PDL_IF_BAD(
   char allgood_a = 1;
