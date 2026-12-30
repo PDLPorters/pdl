@@ -746,6 +746,15 @@ typedef struct pdl_slice_args {
     if ( __brcloopval < 0 ) return PDL->make_error_simple(PDL_EFATAL, "Error in iterbroadcastloop"); \
   } while(__brcloopval);
 
+#define PDL_FREE_CODE(trans, destroy, comp_free_code, ntpriv_free_code) do { \
+    if (destroy) { \
+      comp_free_code \
+    } \
+    if ((trans)->dims_redone) { \
+      ntpriv_free_code \
+    } \
+  } while (0);
+
 /* __PDL_H */
 #endif
 EOF
