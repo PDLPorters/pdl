@@ -3844,7 +3844,7 @@ pp_def('t_spherical_inv',
   OtherParsDefaults => {angunit=>'(PDL_Anyval){ PDL_CLD, {.H=1} }'},
   Inplace => [qw(in out)],
   GenericTypes => $ALL,
-  Code => <<'EOF',
+  Code => pp_line_numbers(__LINE__, <<'EOF'),
 PDL_CLDouble angunit;
 ANYVAL_TO_CTYPE(angunit, PDL_CLDouble, $COMP(angunit));
 broadcastloop %{
