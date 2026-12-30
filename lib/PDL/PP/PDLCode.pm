@@ -442,7 +442,7 @@ sub new { my($type,$args,$sizeprivs,$parent) = @_;
   return $this;
 }
 
-sub myoffs { return 1; }
+sub myoffs { 1 }
 sub myprelude { my($this,$parent,$context) = @_;
   my $text = "";
   push @$context, map {
@@ -501,7 +501,7 @@ sub new {
     bless [get_generictyperecs($types), $name, \%vars, $whattype, $if_gentype], $type;
 }
 
-sub myoffs {5}
+sub myoffs { 5 }
 sub myextraindent { 2 }
 
 sub myprelude {
@@ -564,11 +564,6 @@ package # hide from PAUSE/MetaCPAN
 use Carp;
 our @ISA = "PDL::PP::Block";
 
-sub new {
-	my $type   = shift;
-	bless [],$type;
-}
-sub myoffs { return 0; }
 sub myprelude {
     my($this,$parent,$context,$backcode) = @_;
     $parent->broadcastloop_macroname($backcode, 'START');
@@ -616,7 +611,7 @@ sub new {
     my @bad = grep !$types{$_}, my @ts = split '', $ts;
     confess "Invalid type access (@bad) in '$ts'!" if @bad;
     bless [+{map +($_=>1), @ts}],$type; }
-sub myoffs { return 1; }
+sub myoffs { 1 }
 
 sub get_str {
   my ($this,$parent,$context) = @_;
