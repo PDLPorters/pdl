@@ -83,13 +83,12 @@ pp_addpm(<<'EOD');
 
 EOD
 
-pp_def(
-	"rice_compress",
-	HandleBad => 0,
-	Pars => 'in(n); [o]out(m=CALC(ceil($SIZE(n) * 1.01))); indx[o]len()',
-	OtherPars => "int blocksize", # in OtherPars to avoid autopromotion
-	GenericTypes =>['B','S','US','L'],
-	Doc => <<'EOD',
+pp_def("rice_compress",
+  HandleBad => 0,
+  Pars => 'in(n); [o]out(m=CALC(ceil($SIZE(n) * 1.01))); indx[o]len()',
+  OtherPars => "int blocksize", # in OtherPars to avoid autopromotion
+  GenericTypes =>['B','S','US','L'],
+  Doc => <<'EOD',
 =for ref
 
 Squishes an input PDL along the 0 dimension by Rice compression.  In
@@ -132,57 +131,56 @@ Working on astronomical or solar image data, typical compression ratios of
 EOD
 	PMCode => pp_line_numbers(__LINE__,<<'EOD'),
 sub PDL::rice_compress {
-    my $in = shift;
-    my $blocksize = shift || 32;
-    ## Reject floating-point inputs
-    if( $in->type != byte &&
-        $in->type != short &&
-	$in->type != ushort &&
-	$in->type != long
-	) {
-	die("rice_compress: input needs to have type byte, short, ushort, or long, not ".($in->type)."\n");
-    }
-    PDL::_rice_compress_int( $in, my $out=PDL->null, my $len=PDL->null, $blocksize );
-    my $l = $len->max->sclr;
-    $out = $out->slice("0:".($l-1))->sever;
-    return wantarray ? ($out, $in->dim(0), $blocksize, $len) : $out;
+  my $in = shift;
+  my $blocksize = shift || 32;
+  ## Reject floating-point inputs
+  if ($in->type != byte &&
+      $in->type != short &&
+      $in->type != ushort &&
+      $in->type != long
+  ) {
+      die("rice_compress: input needs to have type byte, short, ushort, or long, not ".($in->type)."\n");
+  }
+  PDL::_rice_compress_int( $in, my $out=PDL->null, my $len=PDL->null, $blocksize );
+  my $l = $len->max->sclr;
+  $out = $out->slice("0:".($l-1))->sever;
+  return wantarray ? ($out, $in->dim(0), $blocksize, $len) : $out;
 }
 EOD
-	CHeader => qq{#include "ricecomp.h"\n},
-	Code => <<'EOD',
+  CHeader => qq{#include "ricecomp.h"\n},
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
 char *err = "error message not updated";
 $len() = fits_rcomp$TBSUL(_byte,_short,_short,)(&err, (void *)$P(in),
-		      $SIZE(n),
-		      (void *)$P(out),
-		      $SIZE(m) * sizeof($GENERIC(out)),
-		      $COMP(blocksize)
-	            );
+  $SIZE(n),
+  (void *)$P(out),
+  $SIZE(m) * sizeof($GENERIC(out)),
+  $COMP(blocksize)
+);
 if (err) $CROAK("%s", err);
-EOD
+EOF
 );
 
-pp_def(
-	"rice_expand",
-	HandleBad=>0,
-	Pars=>'in(n); indx len(); [o]out(m);',
-	OtherPars=>'IV dim0 => m; int blocksize',
-	OtherParsDefaults=>{ blocksize=>32 },
-	GenericTypes=>['B','S','US','L'],
-	Doc=><<'EOD',
+pp_def("rice_expand",
+  HandleBad=>0,
+  Pars=>'in(n); indx len(); [o]out(m);',
+  OtherPars=>'IV dim0 => m; int blocksize',
+  OtherParsDefaults=>{ blocksize=>32 },
+  GenericTypes=>['B','S','US','L'],
+  Doc=><<'EOD',
 =for ref
 
 Unsquishes a PDL that has been squished by rice_compress.
 EOD
-	CHeader => qq{#include "ricecomp.h"\n},
-	Code=><<'EOD',
+  CHeader => qq{#include "ricecomp.h"\n},
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
 char *err = fits_rdecomp$TBSUL(_byte,_short,_short,)( (void *)$P(in),
-	 $len(),
-	 (void *)$P(out),
-	 $SIZE(m),
-	 $COMP(blocksize)
-	 );
+  $len(),
+  (void *)$P(out),
+  $SIZE(m),
+  $COMP(blocksize)
+);
 if (err) $CROAK("%s", err);
-EOD
+EOF
 );
 
 pp_done();
