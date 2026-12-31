@@ -366,7 +366,9 @@ will never contain bad values, but its bad value flag will be the
 same as the input ndarray's flag.
 EOF
   HandleBad => 1,
-  Code => '$b() = PDL_IF_BAD($ISBAD(a()),0);',
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
+$b() = PDL_IF_BAD($ISBAD(a()),0);
+EOF
   GenericTypes => $A,
 );
 
@@ -380,7 +382,9 @@ Returns a binary mask indicating which values of the input are C<NaN>.
 Returns a 1 if the value is C<NaN>, 0 otherwise.
 Similar to L<isfinite|PDL::Math/isfinite>.
 EOF
-  Code => '$b() = PDL_ISNAN_$PPSYM()($a());',
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
+$b() = PDL_ISNAN_$PPSYM()($a());
+EOF
   GenericTypes => $A,
 );
 
@@ -409,7 +413,9 @@ will never contain bad values, but its bad value flag will be the
 same as the input ndarray's flag.
 EOF
   HandleBad => 1,
-  Code => '$b() = PDL_IF_BAD($ISGOOD(a()),1);',
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
+$b() = PDL_IF_BAD($ISGOOD(a()),1);
+EOF
   GenericTypes => $A,
 );
 
@@ -434,11 +440,11 @@ any bad values, but the bad flag will be set if the input ndarray had its bad
 flag set.
 EOF
   HandleBad => 1,
-  Code => q{
-    PDL_Indx cnt = 0;
-    PDL_IF_BAD(loop(n) %{ if ( $ISBAD(a()) ) { cnt++; } %},)
-    $b() = cnt;
-  },
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
+PDL_Indx cnt = 0;
+PDL_IF_BAD(loop(n) %{ if ( $ISBAD(a()) ) { cnt++; } %},)
+$b() = cnt;
+EOF
   GenericTypes => $A,
 );
 
@@ -462,28 +468,27 @@ any bad values, but the bad flag will be set if the input ndarray had its bad
 flag set.
 EOF
   HandleBad => 1,
-  Code => 
-   'PDL_Indx cnt = PDL_IF_BAD(0,$SIZE(n));
-    PDL_IF_BAD(loop(n) %{ if ( $ISGOOD(a()) ) { cnt++; } %},)
-    $b() = cnt;',
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
+PDL_Indx cnt = PDL_IF_BAD(0,$SIZE(n));
+PDL_IF_BAD(loop(n) %{ if ( $ISGOOD(a()) ) { cnt++; } %},)
+$b() = cnt;
+EOF
   GenericTypes => $A,
 );
 
 # Generate small ops functions to do entire array
 foreach my $op ( 
-	  ['nbad','nbadover'],
-	  ['ngood','ngoodover'],
-	  ) {
+  ['nbad','nbadover'],
+  ['ngood','ngoodover'],
+) {
     pp_addpm(<<"EOD");
-
 *$op->[0] = \\&PDL::$op->[0];
 sub PDL::$op->[0] {
-	my(\$x) = \@_; my \$tmp;
-	\$x->flat->$op->[1](\$tmp=PDL->nullcreate(\$x) );
-	return \$tmp;
+  my(\$x) = \@_; my \$tmp;
+  \$x->flat->$op->[1](\$tmp=PDL->nullcreate(\$x) );
+  return \$tmp;
 }
 EOD
-
 } # for $op
 
 pp_addpm(<<'!NO!SUBS!');
@@ -620,7 +625,7 @@ Also see L</setvaltobad> and L</setnantobad>.
 EOF
   HandleBad => 1,
   %setbadif_extra,
-  Code => '
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
 broadcastloop %{
   /* if the bad value == 0 then all points are going to be selected ... */
   if ( PDL_IF_BAD($ISBAD(mask()) ||,) $mask() ) {
@@ -630,7 +635,7 @@ broadcastloop %{
   }
 %}
 $PDLSTATESETBAD(b);
-  ',
+EOF
   GenericTypes => $A,
 );
 
@@ -663,7 +668,7 @@ Any bad values in the input ndarrays are copied across to the output ndarray.
 EOF
   HandleBad => 1,
   Inplace => 1,
-  Code => q[
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
 broadcastloop %{
   if ( $a() == ($GENERIC(a)) $COMP(value) ) {
     $SETBAD(b());
@@ -672,7 +677,7 @@ broadcastloop %{
   }
 %}
 $PDLSTATESETBAD(b);
-  ],
+EOF
   GenericTypes => $A,
 );
 
@@ -695,18 +700,18 @@ EOF
   HandleBad => 1,
   GenericTypes => $AF,
   Inplace => 1,
-  Code => q[
-    int flag = 0;
-    broadcastloop %{
-      if ( PDL_ISNAN_$PPSYM()($a()) ) {
-        $SETBAD(b());
-        flag = 1;
-      } else {
-        $b() = $a();
-      }
-    %}
-    if ( flag ) $PDLSTATESETBAD(b);
-  ],
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
+int flag = 0;
+broadcastloop %{
+  if ( PDL_ISNAN_$PPSYM()($a()) ) {
+    $SETBAD(b());
+    flag = 1;
+  } else {
+    $b() = $a();
+  }
+%}
+if ( flag ) $PDLSTATESETBAD(b);
+EOF
 );
 
 pp_def('setinftobad',
@@ -724,22 +729,21 @@ is also set to bad in the output ndarray. If all values from the input
 ndarray are finite, the output ndarray will B<not> have its
 bad flag set.
 EOF
-    HandleBad => 1,
-    GenericTypes => $AF,
-    Inplace => 1,
-    Code => q[
-        int flag = 0;
-        broadcastloop %{
-            if ( !PDL_ISFINITE_$PPSYM()($a()) && !PDL_ISNAN_$PPSYM()($a()) ) {
-                $SETBAD(b());
-                flag = 1;
-            }
-            else {
-                $b() = $a();
-            }
-        %}
-        if ( flag ) $PDLSTATESETBAD(b);
-    ],
+  HandleBad => 1,
+  GenericTypes => $AF,
+  Inplace => 1,
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
+int flag = 0;
+broadcastloop %{
+  if ( !PDL_ISFINITE_$PPSYM()($a()) && !PDL_ISNAN_$PPSYM()($a()) ) {
+    $SETBAD(b());
+    flag = 1;
+  } else {
+    $b() = $a();
+  }
+%}
+if ( flag ) $PDLSTATESETBAD(b);
+EOF
 );
 
 pp_def('setnonfinitetobad',
@@ -760,18 +764,18 @@ EOF
   HandleBad => 1,
   GenericTypes => $AF,
   Inplace => 1,
-  Code => q[
-    int flag = 0;
-    broadcastloop %{
-      if ( !PDL_ISFINITE_$PPSYM()($a()) ) {
-        $SETBAD(b());
-        flag = 1;
-      } else {
-        $b() = $a();
-      }
-    %}
-    if ( flag ) $PDLSTATESETBAD(b);
-  ],
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
+int flag = 0;
+broadcastloop %{
+  if ( !PDL_ISFINITE_$PPSYM()($a()) ) {
+    $SETBAD(b());
+    flag = 1;
+  } else {
+    $b() = $a();
+  }
+%}
+if ( flag ) $PDLSTATESETBAD(b);
+EOF
 );
 
 pp_def('setbadtonan',
@@ -793,7 +797,7 @@ EOF
   HandleBad => 1,
   GenericTypes => $AF,
   Inplace => 1,
-  Code => q{
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
 broadcastloop %{
   if ( $ISBAD(a()) ) {
     $b() = $TFDEGCH(NAN,NAN,NAN,NAN+I*NAN,NAN+I*NAN,NAN+I*NAN);
@@ -802,7 +806,7 @@ broadcastloop %{
   }
 %}
 $PDLSTATESETGOOD(b);
-  },
+EOF
 );
 
 pp_def('setbadtoval',
@@ -828,14 +832,14 @@ values are copied with no replacement.
 EOF
   HandleBad => 1,
   Inplace => 1,
-  Code => q{
-    PDL_IF_BAD($GENERIC(b) replace = ($GENERIC(b)) $COMP(newval);,)
-    broadcastloop %{
-      $GENERIC(b) a_val = $a();
-      $b() = PDL_IF_BAD($ISBADVAR(a_val,a) ? replace : ,) a_val;
-    %}
-    $PDLSTATESETGOOD(b); /* always make sure the output is "good" */
-  },
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
+PDL_IF_BAD($GENERIC(b) replace = ($GENERIC(b)) $COMP(newval);,)
+broadcastloop %{
+  $GENERIC(b) a_val = $a();
+  $b() = PDL_IF_BAD($ISBADVAR(a_val,a) ? replace : ,) a_val;
+%}
+$PDLSTATESETGOOD(b); /* always make sure the output is "good" */
+EOF
   GenericTypes => $A,
 );
 
@@ -843,12 +847,12 @@ pp_def('badmask',
   Pars => 'a(); b(); [o]c();',
   Inplace => [ 'a' ],
   HandleBad => 1,
-  Code => '
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
 broadcastloop %{
   $c() = ( isfinite((double) $a()) PDL_IF_BAD(&& $ISGOOD(a()),) ) ? $a() : $b();
 %}
 $PDLSTATESETGOOD(c);
-',
+EOF
   Doc => <<'EOF',
 =for ref
 
@@ -889,7 +893,7 @@ its bad value flag set to true.
 EOF
   HandleBad => 1,
   Inplace => [ 'a' ],
-  Code => q{
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
 char anybad = 0;
 broadcastloop %{
       PDL_IF_BAD(if ( $ISBAD(mask()) ) {
@@ -900,7 +904,7 @@ broadcastloop %{
       }
 %}
 if (anybad) $PDLSTATESETBAD(b);
-  },
+EOF
   GenericTypes => $A,
 );
 
@@ -915,13 +919,13 @@ Last Observation Carried Forward - replace
 every BAD value with the most recent non-BAD value prior to it.
 Any leading BADs will be set to 0.
 EOF
-  Code => q{
-    $GENERIC() tmp = 0;
-    loop(n) %{
-      if ( $ISGOOD(a()) ) tmp = $a();
-      $b() = tmp;
-    %}
-  },
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
+$GENERIC() tmp = 0;
+loop(n) %{
+  if ( $ISGOOD(a()) ) tmp = $a();
+  $b() = tmp;
+%}
+EOF
 );
 
 #########################################################
