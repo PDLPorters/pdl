@@ -524,7 +524,7 @@ pp_def(
     HandleBad => 1,
     Pars => 'input(n); indx ind(n); [io] sum(m)',
     GenericTypes => [ppdefs_all],
-    Code => <<'EOF',
+    Code => pp_line_numbers(__LINE__, <<'EOF'),
 loop(n) %{
   register PDL_Indx this_ind = $ind();
   PDL_IF_BAD(
@@ -1247,13 +1247,15 @@ for(
     )
 {
 pp_def($_->{Name},
-       Pars => 'in(n); '.$_->{WeightPar}.$_->{HistType}.  '[o] hist(m)',
-       GenericTypes => [ppdefs_all],
-       # set outdim by Par!
-       OtherPars => 'double step; double min; IV msize => m',
-       HandleBad => 1,
-       RedoDimsCode => 'if ($SIZE(m) == 0) $CROAK("called with m dim of 0");',
-       Code => pp_line_numbers(__LINE__, <<EOF),
+  Pars => 'in(n); '.$_->{WeightPar}.$_->{HistType}.  '[o] hist(m)',
+  GenericTypes => [ppdefs_all],
+  # set outdim by Par!
+  OtherPars => 'double step; double min; IV msize => m',
+  HandleBad => 1,
+  RedoDimsCode => pp_line_numbers(__LINE__, <<'EOF'),
+if ($SIZE(m) == 0) $CROAK("called with m dim of 0");
+EOF
+  Code => pp_line_numbers(__LINE__, <<EOF),
 register double min = \$COMP(min), step = \$COMP(step);
 broadcastloop %{
   loop(m) %{ \$hist() = 0; %}
@@ -1265,7 +1267,7 @@ broadcastloop %{
   %}
 %}
 EOF
-       Doc=>$_->{Doc});
+  Doc=>$_->{Doc});
 }
 
 my $histogram2d_doc = <<'EOD';
@@ -1352,16 +1354,16 @@ for(
     )
 {
 pp_def($_->{Name},
-       Pars => 'ina(n); inb(n); '.$_->{WeightPar}.$_->{HistType}.  '[o] hist(ma,mb)',
-       GenericTypes => [ppdefs_all],
-       # set outdim by Par!
-       OtherPars => 'double stepa; double mina; IV masize => ma;
-	             double stepb; double minb; IV mbsize => mb;',
-       HandleBad => 1,
-       RedoDimsCode => '
-        if ($SIZE(ma) == 0) $CROAK("called with ma dim of 0");
-        if ($SIZE(mb) == 0) $CROAK("called with mb dim of 0");
-       ',
+  Pars => 'ina(n); inb(n); '.$_->{WeightPar}.$_->{HistType}.  '[o] hist(ma,mb)',
+  GenericTypes => [ppdefs_all],
+  # set outdim by Par!
+  OtherPars => 'double stepa; double mina; IV masize => ma;
+                double stepb; double minb; IV mbsize => mb;',
+  HandleBad => 1,
+  RedoDimsCode => pp_line_numbers(__LINE__, <<'EOF'),
+if ($SIZE(ma) == 0) $CROAK("called with ma dim of 0");
+if ($SIZE(mb) == 0) $CROAK("called with mb dim of 0");
+EOF
        Code => pp_line_numbers(__LINE__, <<EOF),
 register double mina = \$COMP(mina), minb = \$COMP(minb), stepa = \$COMP(stepa), stepb = \$COMP(stepb);
 broadcastloop %{
@@ -3426,63 +3428,79 @@ See also L</whichND_both> for the n-dimensional version.
 
 EOD
 
-    for (
-	 {Name=>'which',
-	  Pars => 'mask(n); indx [o] inds(n); indx [o]lastout()',
-	  Variables => 'PDL_Indx dm=0;',
-	  Elseclause => "",
-	  Outclause => '$lastout() = dm; loop(n=dm) %{ $inds() = -1; %}',
-	  Doc => $doc_which,
-	  PMCode=>pp_line_numbers(__LINE__, <<'EOD'),
-   sub which { my ($this,$out) = @_;
-		$this = $this->flat;
-		$out //= $this->nullcreate;
-		PDL::_which_int($this,$out,my $lastout = $this->nullcreate);
-		my $lastoutmax = $lastout->max->sclr;
-		$lastoutmax ? $out->slice('0:'.($lastoutmax-1))->sever : empty(indx);
-   }
-   *PDL::which = \&which;
+for (
+  {Name=>'which',
+   Pars => 'mask(n); indx [o] inds(n); indx [o]lastout()',
+   Variables => pp_line_numbers(__LINE__, <<'EOF'),
+PDL_Indx dm=0;
+EOF
+   Elseclause => "",
+   Outclause => pp_line_numbers(__LINE__, <<'EOF'),
+$lastout() = dm;
+loop(n=dm) %{ $inds() = -1; %}
+EOF
+   Doc => $doc_which,
+   PMCode=>pp_line_numbers(__LINE__, <<'EOD'),
+sub PDL::which { my ($this,$out) = @_;
+  $this = $this->flat;
+  $out //= $this->nullcreate;
+  PDL::_which_int($this,$out,my $lastout = $this->nullcreate);
+  my $lastoutmax = $lastout->max->sclr;
+  $lastoutmax ? $out->slice('0:'.($lastoutmax-1))->sever : empty(indx);
+}
 EOD
-	  },
-	 {Name => 'which_both',
-	  Pars => 'mask(n); indx [o] inds(n); indx [o]notinds(n); indx [o]lastout(); indx [o]lastoutn()',
-	  Variables => 'PDL_Indx dm=0; int dm2=0;',
-	  Elseclause => "else { \n          \$notinds(n => dm2)=n; \n           dm2++;\n     }",
-	  Outclause => '$lastout() = dm; $lastoutn() = dm2; loop(n=dm) %{ $inds() = -1; %} loop(n=dm2) %{ $notinds() = -1; %}',
-	  Doc => $doc_which_both,
-	  PMCode=>pp_line_numbers(__LINE__, <<'EOD'),
-   sub which_both { my ($this,$outi,$outni) = @_;
-		$this = $this->flat;
-		$outi //= $this->nullcreate;
-		$outni //= $this->nullcreate;
-		PDL::_which_both_int($this,$outi,$outni,my $lastout = $this->nullcreate,my $lastoutn = $this->nullcreate);
-		my $lastoutmax = $lastout->max->sclr;
-		$outi = $lastoutmax ? $outi->slice('0:'.($lastoutmax-1))->sever : empty(indx);
-		return $outi if !wantarray;
-		my $lastoutnmax = $lastoutn->max->sclr;
-		($outi, $lastoutnmax ? $outni->slice('0:'.($lastoutnmax-1))->sever : empty(indx));
-   }
-   *PDL::which_both = \&which_both;
+  },
+  {Name => 'which_both',
+   Pars => 'mask(n); indx [o] inds(n); indx [o]notinds(n); indx [o]lastout(); indx [o]lastoutn()',
+   Variables => pp_line_numbers(__LINE__, <<'EOF'),
+PDL_Indx dm=0; int dm2=0;
+EOF
+   Elseclause => pp_line_numbers(__LINE__, <<'EOF'),
+else {
+  $notinds(n => dm2)=n;
+  dm2++;
+}
+EOF
+   Outclause => pp_line_numbers(__LINE__, <<'EOF'),
+$lastout() = dm;
+$lastoutn() = dm2;
+loop(n=dm) %{ $inds() = -1; %}
+loop(n=dm2) %{ $notinds() = -1; %}
+EOF
+   Doc => $doc_which_both,
+   PMCode=>pp_line_numbers(__LINE__, <<'EOD'),
+sub PDL::which_both { my ($this,$outi,$outni) = @_;
+  $this = $this->flat;
+  $outi //= $this->nullcreate;
+  $outni //= $this->nullcreate;
+  PDL::_which_both_int($this,$outi,$outni,my $lastout = $this->nullcreate,my $lastoutn = $this->nullcreate);
+  my $lastoutmax = $lastout->max->sclr;
+  $outi = $lastoutmax ? $outi->slice('0:'.($lastoutmax-1))->sever : empty(indx);
+  return $outi if !wantarray;
+  my $lastoutnmax = $lastoutn->max->sclr;
+  ($outi, $lastoutnmax ? $outni->slice('0:'.($lastoutnmax-1))->sever : empty(indx));
+}
 EOD
-	  }
-	 )
-{
-    pp_def($_->{Name},
-	   HandleBad => 1,
-	   Doc => $_->{Doc},
-	   Pars => $_->{Pars},
-	   GenericTypes => [ppdefs_all],
-	   PMCode => $_->{PMCode},
-	   Code => $_->{Variables} . pp_line_numbers(__LINE__, <<EOF),
+  }
+) {
+  pp_def($_->{Name},
+    HandleBad => 1,
+    Doc => $_->{Doc},
+    Pars => $_->{Pars},
+    GenericTypes => [ppdefs_all],
+    PMCode => $_->{PMCode},
+    Code => $_->{Variables} . pp_line_numbers(__LINE__, <<EOF) .
 loop(n) %{
   if ( \$mask() PDL_IF_BAD(&& \$ISGOOD(\$mask()),) ) {
     \$inds(n => dm) = n;
     dm++;
   } $_->{Elseclause}
+EOF
+      pp_line_numbers(__LINE__, <<EOF),
 %}
 $_->{Outclause}
 EOF
-    );
+  );
 }
 
 pp_def('whichover',
@@ -4425,7 +4443,7 @@ for (ir = 1; ir < n && jfirst < ne; ++ir) {
 
 pp_def('pchip_chim',
   Pars => 'x(n); f(n); [o]d(n); indx [o]ierr();',
-  RedoDimsCode => <<'EOF',
+  RedoDimsCode => pp_line_numbers(__LINE__, <<'EOF'),
 if ($SIZE(n) < 2) $CROAK("NUMBER OF DATA POINTS LESS THAN TWO");
 EOF
   Code => pp_line_numbers(__LINE__, <<'EOF'),
@@ -4601,7 +4619,7 @@ pp_def('pchip_chic',
     [o]d(n); indx [o]ierr();
     [t]h(nless1=CALC($SIZE(n)-1)); [t]slope(nless1);',
   GenericTypes => $F,
-  RedoDimsCode => <<'EOF',
+  RedoDimsCode => pp_line_numbers(__LINE__, <<'EOF'),
 if ($SIZE(n) < 2) $CROAK("NUMBER OF DATA POINTS LESS THAN TWO");
 EOF
   Code => pp_line_numbers(__LINE__, <<'EOF'),
@@ -5233,7 +5251,7 @@ pp_def('pchip_chsp',
     [t]dx(n); [t]dy_dx(n);
   ',
   GenericTypes => $F,
-  RedoDimsCode => <<'EOF',
+  RedoDimsCode => pp_line_numbers(__LINE__, <<'EOF'),
 if ($SIZE(n) < 2) $CROAK("NUMBER OF DATA POINTS LESS THAN TWO");
 EOF
   Code => pp_line_numbers(__LINE__, <<'EOF'),
@@ -5523,7 +5541,7 @@ EOF
 pp_def('pchip_chfd',
   Pars => 'x(n); f(n); d(n); xe(ne);
     [o] fe(ne); [o] de(ne); indx [o] ierr(); int [o] skip()',
-  RedoDimsCode => <<'EOF',
+  RedoDimsCode => pp_line_numbers(__LINE__, <<'EOF'),
 if ($SIZE(n) < 2)  $CROAK("NUMBER OF DATA POINTS LESS THAN TWO");
 if ($SIZE(ne) < 1) $CROAK("NUMBER OF EVALUATION POINTS LESS THAN ONE");
 EOF
@@ -5617,7 +5635,7 @@ EOF
 pp_def('pchip_chfe',
   Pars => 'x(n); f(n); d(n); xe(ne);
     [o] fe(ne); indx [o] ierr(); int [o] skip()',
-  RedoDimsCode => <<'EOF',
+  RedoDimsCode => pp_line_numbers(__LINE__, <<'EOF'),
 if ($SIZE(n) < 2)  $CROAK("NUMBER OF DATA POINTS LESS THAN TWO");
 if ($SIZE(ne) < 1) $CROAK("NUMBER OF EVALUATION POINTS LESS THAN ONE");
 EOF
@@ -5721,7 +5739,7 @@ pp_def('pchip_chia',
   Pars => 'x(n); f(n); d(n); la(); lb();
     [o]ans(); indx [o]ierr(); int [o]skip()',
   GenericTypes => $F,
-  RedoDimsCode => <<'EOF',
+  RedoDimsCode => pp_line_numbers(__LINE__, <<'EOF'),
 if ($SIZE(n) < 2) $CROAK("NUMBER OF DATA POINTS LESS THAN TWO");
 EOF
   Code => pp_line_numbers(__LINE__, <<'EOF'),
@@ -5906,7 +5924,7 @@ pp_def('pchip_chid',
   Pars => 'x(n); f(n); d(n);
     indx ia(); indx ib();
     [o]ans(); indx [o]ierr(); int [o]skip()',
-  RedoDimsCode => <<'EOF',
+  RedoDimsCode => pp_line_numbers(__LINE__, <<'EOF'),
 if ($SIZE(n) < 2) $CROAK("NUMBER OF DATA POINTS LESS THAN TWO");
 EOF
   Code => pp_line_numbers(__LINE__, <<'EOF'),
@@ -6170,7 +6188,7 @@ pp_def('pchip_bvalu',
     [o]ans(); indx [o] inbv();
     [t] work(k3=CALC(3*($SIZE(nplusk)-$SIZE(n))));',
   GenericTypes => $F,
-  RedoDimsCode => <<'EOF',
+  RedoDimsCode => pp_line_numbers(__LINE__, <<'EOF'),
 PDL_Indx k = $SIZE(nplusk) - $SIZE(n);
 if (k < 1)        $CROAK("K DOES NOT SATISFY K.GE.1");
 if ($SIZE(n) < k) $CROAK("N DOES NOT SATISFY N.GE.K");
