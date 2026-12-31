@@ -135,6 +135,45 @@ Consider complex types (C<cfloat>/C<cdouble>/C<cldouble>), bad-value handling
 broadcasting/pthreading up front rather than retrofitting them later. See
 L<PDL::PP> and L<PDL::BadValues>.
 
+=item Call C<make_physical> before passing data to a C function from XS
+
+A slice, or the result of another affine operation, usually has no data of
+its own yet: C<< p->data >> may be C<NULL> or out of date. XS code that passes
+the data pointer to a C function therefore usually needs to call
+C<make_physical> first, which gives the ndarray its own contiguous,
+up-to-date data. If the function writes to the data, call C<changed>
+afterwards, so that a slice's parent (and any children) are updated too:
+
+  void
+  scale_in_place(p, factor)
+    pdl *p
+    double factor
+  CODE:
+    if (p->datatype != PDL_D) barf("scale_in_place: need type double");
+    PDL->barf_if_error(PDL->make_physical(p));
+    my_c_scale((double *)p->data, p->nvals, factor);
+    PDL->barf_if_error(PDL->changed(p, PDL_PARENTDATACHANGED, 0));
+
+The exception is a C function that takes "stride" arguments. For that,
+C<make_physvaffine> is enough and can avoid a copy, but the pointer is then
+C<PDL_REPRP(p) + PDL_REPROFFS(p)> (after casting C<PDL_REPRP(p)> to the
+right type), and the stride of dimension C<i> is C<PDL_REPRINC(p, i)>. To
+read only the dimensions, C<make_physdims> is enough.
+
+In C<PDL::PP> code, using C<$P(a)> does the C<make_physical> for you.
+
+Test with a slice created in the call itself, such as
+C<< func($x->slice('1:7:2')) >>. If the slice has been used before, it may
+already have its data, which hides the problem.
+
+=item Return errors from C functions, rather than calling C<barf> in them
+
+Have the C function return a C<char *>: C<NULL> on success, otherwise the
+error message. The caller then reports it, after freeing anything it has
+allocated: C<if (err) $CROAK("%s", err);> in C<PDL::PP> code, or
+C<if (err) barf("%s", err);> in XS. This keeps the C code independent of
+Perl. See F<lib/PDL/FFT/fftn.c> and F<lib/PDL/FFT.pd> for an example.
+
 =item Satellite distribution conventions
 
 External distributions under C<PDLPorters> should:
