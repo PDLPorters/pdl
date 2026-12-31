@@ -1074,40 +1074,40 @@ pp_addxs('
 
 void
 rotnewsz(m,n,angle)
-	int m
-	int n
-	float angle
-	PPCODE:
-	PDL_Indx newcols, newrows;
-
-	if (getnewsize(m,n,angle,&newcols,&newrows) != 0)
-		croak("wrong angle (should be between -90 and +90)");
-	EXTEND(sp,2);
-	PUSHs(sv_2mortal(newSVnv(newcols)));
-	PUSHs(sv_2mortal(newSVnv(newrows)));
+  int m
+  int n
+  float angle
+PPCODE:
+  PDL_Indx newcols, newrows;
+  if (getnewsize(m,n,angle,&newcols,&newrows) != 0)
+          croak("wrong angle (should be between -90 and +90)");
+  EXTEND(sp,2);
+  PUSHs(sv_2mortal(newSVnv(newcols)));
+  PUSHs(sv_2mortal(newSVnv(newrows)));
 ');
 
 pp_def('rot2d',
   HandleBad => 0,
-  Pars => 'im(m,n); float angle(); bg(); int aa(); [o] om(p,q)',
-  GenericTypes => $A,
+  Pars => 'im(m,n); bg(); int aa(); [o] om(p,q)',
+  OtherPars => 'float angle',
+  ArgOrder => [qw(im angle bg aa om)],
+  GenericTypes => ['B'], # C routine only does unsigned char
   Code => pp_line_numbers(__LINE__,<<'EOF'),
-int ierr;
-if ((ierr = rotate($P(im),$P(om),$SIZE(m),$SIZE(n),$SIZE(p),
-  $SIZE(q),$angle(),$bg(),$aa())) != 0) {
+int ierr = rotate($P(im),$P(om),$SIZE(m),$SIZE(n),$SIZE(p),
+  $SIZE(q),$COMP(angle),$bg(),$aa());
+if (ierr != 0) {
   if (ierr == -1)
-    $CROAK("error during rotate, wrong angle");
+    $CROAK("error during rotate, wrong angle, must be -90 to +90");
   else
     $CROAK("wrong output dims, did you set them?");
 }
 EOF
   RedoDimsCode => pp_line_numbers(__LINE__,<<'EOF'),
-if (getnewsize($SIZE(m),$SIZE(n), $angle(), &$SIZE(p), &$SIZE(q)) != 0)
+if (getnewsize($SIZE(m),$SIZE(n), $COMP(angle), &$SIZE(p), &$SIZE(q)) != 0)
    $CROAK("error during rotate, wrong angle");
 EOF
   GenericTypes => ['B'],
   Doc => << 'EOD',
-
 =for ref
 
 rotate an image by given C<angle>
