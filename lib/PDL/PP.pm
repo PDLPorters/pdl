@@ -650,32 +650,25 @@ sub pp_addxs {
 # inserts #line directives into source text. Use like this:
 #   ...
 #   FirstKey => ...,
-#   Code => pp_line_numbers(__LINE__, $x . $y . $c),
+#   Code => pp_line_numbers(__LINE__, <<'EOF'),
+# $out() = $in();
+# EOF
 #   OtherKey => ...
 sub pp_line_numbers {
   _pp_line_number_file((caller)[1], @_);
 }
 sub _pp_line_number_file {
-	my ($filename, $line, $string) = @_;
-	confess "pp_line_numbers called with undef" if !defined $string;
-	# The line needs to be incremented by one for the bookkeeping to work
-	$line++;
-	$filename = 'lib/PDL/PP.pm' if $filename eq __FILE__;
-	$filename =~ s/\\/\\\\/g; # Escape backslashes
-	my @to_return = "\nPDL_LINENO_START $line \"$filename\"\n";
-	# Look for broadcastloops and loops and add # line directives
-	foreach (split (/\n/, $string)) {
-		# Always add the current line.
-		push @to_return, "$_\n";
-		# If we need to add a # line directive, do so after incrementing
-		$line++;
-		if (/%\{/ or /%}/) {
-			push @to_return, "PDL_LINENO_END\n";
-			push @to_return, "PDL_LINENO_START $line \"$filename\"\n";
-		}
-	}
-	push @to_return, "PDL_LINENO_END\n";
-	return join('', @to_return);
+  my ($filename, $line, $string) = @_;
+  confess "pp_line_numbers called with undef" if !defined $string;
+  # The line needs to be incremented by one for the bookkeeping to work
+  $line++;
+  $filename = 'lib/PDL/PP.pm' if $filename eq __FILE__;
+  $filename =~ s/\\/\\\\/g; # Escape backslashes
+  my @to_return = "\nPDL_LINENO_START $line \"$filename\"\n";
+  push @to_return, $string;
+  push @to_return, "\n" if $string !~ /\n\z/;
+  push @to_return, "PDL_LINENO_END\n";
+  join('', @to_return);
 }
 my $LINE_RE = qr/^(\s*)PDL_LINENO_(?:START (\S+) "(.*)"|(END))$/;
 sub _pp_linenumber_fill {

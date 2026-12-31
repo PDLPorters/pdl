@@ -111,6 +111,7 @@ broadcastloop %{
 %}
 EOF
   );
+  # warn line_no($obj->{ReadDataCodeParsed});
   is line_no($obj->{ReadDataCodeParsed}), <<'EOF';
 
 PDL_LINENO_START PDLCode.pm
@@ -172,12 +173,8 @@ PDL_LINENO_END
       PDL_LINENO_START pp-code.t
       int var = 0;
       PDL_BROADCASTLOOP_START_foo_readdata
-        PDL_LINENO_END
-        PDL_LINENO_START pp-code.t
           something(a_datap);
       PDL_BROADCASTLOOP_END_foo_readdata
-      PDL_LINENO_END
-      PDL_LINENO_START pp-code.t
       PDL_LINENO_END
 
   PDL_LINENO_START PDLCode.pm
