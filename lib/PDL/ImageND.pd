@@ -56,7 +56,8 @@ EOD
 pp_add_exported('','kernctr');
 
 
-pp_def('convolve',Doc=><<'EOD',
+pp_def('convolve',
+  Doc=><<'EOD',
 =for ref
 
 N-dimensional convolution (Deprecated; use convolveND)
@@ -73,13 +74,9 @@ the next dim.
 This routine is kept for backwards compatibility with earlier scripts;
 for most purposes you want L<convolveND|PDL::ImageND/convolveND> instead:
 it runs faster and handles a variety of boundary conditions.
-
-=cut
-
-
 EOD
-        Pars => 'a(m); b(n); indx adims(p); indx bdims(q); [o]c(m);',
-        PMCode => pp_line_numbers(__LINE__,<<'EOF'),
+  Pars => 'a(m); b(n); indx adims(p); indx bdims(q); [o]c(m);',
+  PMCode => pp_line_numbers(__LINE__,<<'EOF'),
 sub PDL::convolve {
     my($x,$y,$c) = @_;
     barf("Usage: convolve(a(*), b(*), [o]c(*)") if $#_<1 || $#_>2;
@@ -97,111 +94,103 @@ sub PDL::convolve {
     return $c;
 }
 EOF
-        RedoDimsCode => '
-   if ($SIZE(p) != $SIZE(q))
-     $CROAK("Arguments do not have the same dimensionality");
-   PDL_Indx i, *dimsa = $P(adims), *dimsb = $P(bdims);
-   for(i=0; i<$SIZE(p); i++)
-     if (dimsb[i]>=dimsa[i])
-       $CROAK("Second argument must be smaller in all dimensions that first");
-        ',
-        CHeader => pp_line_numbers(__LINE__,<<'EOF'),
+  RedoDimsCode => <<'EOF',
+if ($SIZE(p) != $SIZE(q))
+  $CROAK("Arguments do not have the same dimensionality");
+PDL_Indx i, *dimsa = $P(adims), *dimsb = $P(bdims);
+for(i=0; i<$SIZE(p); i++)
+  if (dimsb[i]>=dimsa[i])
+    $CROAK("Second argument must be smaller in all dimensions that first");
+EOF
+  CHeader => pp_line_numbers(__LINE__,<<'EOF'),
 /* Compute offset of (x,y,z,...) position in row-major list */
 static inline PDL_Indx ndim_get_offset(PDL_Indx* pos, PDL_Indx* dims, PDL_Long ndims) {
-   PDL_Long i;
-   PDL_Indx result,size;
-   size = 1;
-   result = 0;
-   for (i=0; i<ndims; i++) {
-       if (i>0)
-          size = size*dims[i-1];
-       result = result + pos[i]*size;
-   }
-   return result;
+  PDL_Indx result = 0, size = 1;
+  PDL_Long i;
+  for (i=0; i<ndims; i++) {
+    if (i>0)
+      size *= dims[i-1];
+    result += pos[i]*size;
+  }
+  return result;
 }
 /* Increment a position pointer array by one row */
 static inline void ndim_row_plusplus ( PDL_Indx* pos, PDL_Indx* dims, PDL_Long ndims ) {
-    PDL_Long  noescape;
-    PDL_Indx i;
-    i=1; noescape=1;
-    while(noescape) {
-       (pos[i])++;
-       if (pos[i]==dims[i]) { /* Carry */
-          if (i>=(ndims)-1)  {
-             noescape = 0; /* Exit */
-          }else{
-             pos[i]=0;
-             i++;
-          }
-       }else{
-          noescape = 0;    /* Exit */
-       }
-    }
+  PDL_Indx i = 1;
+  while (1) {
+    (pos[i])++;
+    if (pos[i] != dims[i])
+      break;
+    /* Carry */
+    if (i>=(ndims)-1)
+      break;
+    pos[i]=0;
+    i++;
+  }
 }
 EOF
-        Code => '
-   PDL_Indx *dimsa = $P(adims);
-   PDL_Indx *dimsb = $P(bdims);
-   PDL_Indx andims = $SIZE(p);
-   PDL_Indx bndims = $SIZE(q);
-   PDL_Indx anvals = $SIZE(m);
-   PDL_Indx bnvals = $SIZE(n);
-   double cc;
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
+PDL_Indx *dimsa = $P(adims);
+PDL_Indx *dimsb = $P(bdims);
+PDL_Indx andims = $SIZE(p);
+PDL_Indx bndims = $SIZE(q);
+PDL_Indx anvals = $SIZE(m);
+PDL_Indx bnvals = $SIZE(n);
+double cc;
 
-   PDL_Indx i,i2,j,k,n,offcen=0,ncen=0,nrow;
+PDL_Indx i,i2,j,k,n,offcen=0,ncen=0,nrow;
 
-   PDL_Indx pos[andims];
-   for (i=0; i<andims; i++) /* Zero */
-       pos[i]=0;
+PDL_Indx pos[andims];
+for (i=0; i<andims; i++) /* Zero */
+    pos[i]=0;
 
-   /* Find middle pixel in b */
-   i=0; nrow = dimsb[0];
-   while (i<bnvals) {
-      for (j=0; j<nrow; j++) { /* For each row */
-         pos[0]=j;
-         for (k=0; k < bndims; k++) {       /* Is centre? */
-            if (pos[k] != dimsb[k]/2) goto getout_$GENERIC();
-         }
-         ncen = i;
-getout_$GENERIC():    i++;
-      }
-      pos[0]=0;
-      ndim_row_plusplus( pos, dimsb, bndims );
-   }
-
-   for (i=0; i<andims; i++) /* Zero */
-       pos[i]=0;
-
-   /* Initialise offset array to handle the relative coords efficiently */
-   PDL_Indx off[bnvals]; /* Offset array */
-
-   i=0;
-   while(i<bnvals) {
-      n = ndim_get_offset(pos, dimsa, andims); /* Start of row in A */
-      for (j=0; j<nrow; j++) { /* Fill row */
-           off[i] = n+j;
-           if (i==ncen)
-              offcen = off[i]; /* Offset to middle */
-           i++;
-      }
-      ndim_row_plusplus( pos, dimsa, andims );
-   }
-
-   for(i=0;i<bnvals;i++)    /* Subtract center offset */
-       off[i]=offcen-off[i];
-
-   /* Now convolve the data */
-
-    for(i=0; i<anvals; i++) {
-        cc = 0;
-        for(j=0; j<bnvals; j++) {
-            i2 = (i+off[j]+anvals) % anvals ;
-            cc += $a( m=> i2 ) * $b(n=>j) ;
-        }
-        $c(m=>i) = cc;
+/* Find middle pixel in b */
+i=0; nrow = dimsb[0];
+while (i<bnvals) {
+  for (j=0; j<nrow; j++) { /* For each row */
+    pos[0]=j;
+    for (k=0; k < bndims; k++) {       /* Is centre? */
+      if (pos[k] != dimsb[k]/2) goto getout_$GENERIC();
     }
-');
+    ncen = i;
+getout_$GENERIC():    i++;
+  }
+  pos[0]=0;
+  ndim_row_plusplus( pos, dimsb, bndims );
+}
 
+for (i=0; i<andims; i++) /* Zero */
+  pos[i]=0;
+
+/* Initialise offset array to handle the relative coords efficiently */
+PDL_Indx off[bnvals]; /* Offset array */
+
+i=0;
+while(i<bnvals) {
+  n = ndim_get_offset(pos, dimsa, andims); /* Start of row in A */
+  for (j=0; j<nrow; j++) { /* Fill row */
+    off[i] = n+j;
+    if (i==ncen)
+      offcen = off[i]; /* Offset to middle */
+    i++;
+  }
+  ndim_row_plusplus( pos, dimsa, andims );
+}
+
+for(i=0;i<bnvals;i++)    /* Subtract center offset */
+  off[i]=offcen-off[i];
+
+/* Now convolve the data */
+for(i=0; i<anvals; i++) {
+  cc = 0;
+  for(j=0; j<bnvals; j++) {
+    i2 = (i+off[j]+anvals) % anvals ;
+    cc += $a( m=> i2 ) * $b(n=>j) ;
+  }
+  $c(m=>i) = cc;
+}
+EOF
+);
 
 pp_add_exported('',"ninterpol");
 
@@ -250,7 +239,8 @@ sub PDL::ninterpol {
 
 EOD
 
-pp_def('rebin',Doc=><<'EOD',
+pp_def('rebin',
+  Doc=><<'EOD',
 =for ref
 
 N-dimensional rebinning algorithm
@@ -279,81 +269,78 @@ instead.  PDL::Transform::map runs slower but is more flexible.
 
 
 EOD
-        Pars => 'a(m); [o]b(n);',
-        OtherPars => 'int ns => n',
-        PMCode => pp_line_numbers(__LINE__, <<'EOF'),
+  Pars => 'a(m); [o]b(n);',
+  OtherPars => 'int ns => n',
+  PMCode => pp_line_numbers(__LINE__, <<'EOF'),
 sub PDL::rebin {
-    my($x) = shift;
-    my($opts) = ref $_[-1] eq "HASH" ? pop : {};
-    my(@idims) = $x->dims;
-    my(@odims) = ref $_[0] ? $_[0]->dims : @_;
-    my($i,$y);
-    foreach $i (0..$#odims) {
-      if ($i > $#idims) {  # Just dummy extra dimensions
-          $x = $x->dummy($i,$odims[$i]);
-          next;
-      # rebin_int can cope with all cases, but code
-      # 1->n and n->1 separately for speed
-      } elsif ($odims[$i] != $idims[$i]) {       # If something changes
-         if (!($odims[$i] % $idims[$i])) {      # Cells map 1 -> n
-               my ($r) = $odims[$i]/$idims[$i];
-               $y = ($i==0 ? $x : $x->mv($i,0))->dupN($r);
-         } elsif (!($idims[$i] % $odims[$i])) { # Cells map n -> 1
-               my ($r) = $idims[$i]/$odims[$i];
-               $x = $x->mv($i,0) if $i != 0;
-               # -> copy so won\'t corrupt input PDL
-               $y = $x->slice("0:-1:$r")->copy;
-               foreach (1..$r-1) {
-                  $y += $x->slice("$_:-1:$r");
-               }
-               $y /= $r;
-         } else {                               # Cells map n -> m
-             &PDL::_rebin_int(($i==0 ? $x : $x->mv($i,0)), $y = null, $odims[$i]);
-         }
-         $x = $y->mv(0,$i);
+  my($x) = shift;
+  my($opts) = ref $_[-1] eq "HASH" ? pop : {};
+  my(@idims) = $x->dims;
+  my(@odims) = ref $_[0] ? $_[0]->dims : @_;
+  my($i,$y);
+  foreach $i (0..$#odims) {
+    if ($i > $#idims) {  # Just dummy extra dimensions
+      $x = $x->dummy($i,$odims[$i]);
+      next;
+    # rebin_int can cope with all cases, but code
+    # 1->n and n->1 separately for speed
+    } elsif ($odims[$i] != $idims[$i]) {       # If something changes
+      if (!($odims[$i] % $idims[$i])) {      # Cells map 1 -> n
+        my ($r) = $odims[$i]/$idims[$i];
+        $y = ($i==0 ? $x : $x->mv($i,0))->dupN($r);
+      } elsif (!($idims[$i] % $odims[$i])) { # Cells map n -> 1
+        my ($r) = $idims[$i]/$odims[$i];
+        $x = $x->mv($i,0) if $i != 0;
+        # -> copy so won't corrupt input PDL
+        $y = $x->slice("0:-1:$r")->copy;
+        foreach (1..$r-1) {
+          $y += $x->slice("$_:-1:$r");
+        }
+        $y /= $r;
+      } else {                               # Cells map n -> m
+        PDL::_rebin_int(($i==0 ? $x : $x->mv($i,0)), $y = null, $odims[$i]);
+      }
+      $x = $y->mv(0,$i);
+    }
+  }
+  if (exists $opts->{Norm} and $opts->{Norm}) {
+    my ($norm) = 1;
+    for $i (0..$#odims) {
+      if ($i > $#idims) {
+        $norm /= $odims[$i];
+      } else {
+        $norm *= $idims[$i]/$odims[$i];
       }
     }
-    if (exists $opts->{Norm} and $opts->{Norm}) {
-      my ($norm) = 1;
-      for $i (0..$#odims) {
-         if ($i > $#idims) {
-              $norm /= $odims[$i];
-         } else {
-              $norm *= $idims[$i]/$odims[$i];
-         }
-      }
-      return $x * $norm;
-    } else {
-      # Explicit copy so i) can\'t corrupt input PDL through this link
-      #                 ii) don\'t waste space on invisible elements
-      return $x -> copy;
-    }
+    return $x * $norm;
+  } else {
+    # Explicit copy so i) can't corrupt input PDL through this link
+    #                 ii) don't waste space on invisible elements
+    return $x->copy;
+  }
 }
 EOF
-        Code => '
-        int ms = $SIZE(m);
-        int nv = $COMP(ns);
-      int i;
-      double u, d;
-      $GENERIC(a) av;
-         broadcastloop %{
-          i = 0;
-          d = -1;
-          loop (n) %{ $b() = 0; %}
-          loop (m) %{
-              av = $a();
-              u = nv*((m+1.)/ms)-1;
-              while (i <= u) {
-                 $b(n => i) +=  (i-d)*av;
-                 d = i;
-                 i++;
-              }
-              if (i < nv) $b(n => i) +=  (u-d)*av;
-              d = u;
-          %}
-      %}
-');
-
+  Code => <<'EOF',
+PDL_Indx ms = $SIZE(m), nv = $COMP(ns);
+broadcastloop %{
+  PDL_Indx i = 0;
+  double d = -1;
+  loop (n) %{ $b() = 0; %}
+  loop (m) %{
+    $GENERIC(a) av = $a();
+    double u = nv*((m+1.)/ms)-1;
+    while (i <= u) {
+      $b(n => i) +=  (i-d)*av;
+      d = i;
+      i++;
+    }
+    if (i < nv)
+      $b(n => i) +=  (u-d)*av;
+    d = u;
+  %}
+%}
+EOF
+);
 
 pp_addpm(<<'EOD');
 
@@ -371,24 +358,20 @@ the projection. Optionally takes the center to be used.
 
 =cut
 
-
+sub _circ_mean_common {
+  my ($x,$opt) = @_;
+  my $rad = PDL::rvals($x,defined $opt ? $opt : ())->indx;
+  my $max1 = $rad->max->sclr+1;
+  my $sum = zeroes($max1);
+  PDL::indadd $x->flat, $rad->flat, $sum; # this does the real work
+  my $norm = zeroes($max1);
+  PDL::indadd pdl(1), $rad->flat, $norm;       # equivalent to get norm
+  $sum /= $norm;
+  ($sum, $rad);
+}
 sub circ_mean_p {
- my ($x,$opt) = @_;
- my ($rad,$sum,$norm);
-
- if (defined $opt) {
-   $rad = indx PDL::rvals($x,$opt);
- }
- else {
-   $rad = indx rvals $x;
- }
- my $max1 = $rad->max->sclr+1;
- $sum = zeroes($max1);
- PDL::indadd $x->flat, $rad->flat, $sum; # this does the real work
- $norm = zeroes($max1);
- PDL::indadd pdl(1), $rad->flat, $norm;       # equivalent to get norm
- $sum /= $norm;
- return $sum;
+  my ($sum) = &_circ_mean_common;
+  $sum;
 }
 
 =head2 circ_mean
@@ -405,27 +388,11 @@ Optionally takes the center to be used.
 
 =cut
 
-
 sub circ_mean {
- my ($x,$opt) = @_;
- my ($rad,$sum,$norm,$a1);
-
- if (defined $opt) {
-   $rad = indx PDL::rvals($x,$opt);
- }
- else {
-   $rad = indx rvals $x;
- }
- my $max1 = $rad->max->sclr+1;
- $sum = zeroes($max1);
- PDL::indadd $x->flat, $rad->flat, $sum; # this does the real work
- $norm = zeroes($max1);
- PDL::indadd pdl(1), $rad->flat, $norm;       # equivalent to get norm
- $sum /= $norm;
- $a1 = $x->flat;
- $a1 .= $sum->index($rad->flat);
-
- return $x;
+  my ($x,$opt) = @_;
+  my ($sum, $rad) = &_circ_mean_common;
+  $x->flat .= $sum->index($rad->flat);
+  $x;
 }
 
 EOD
@@ -685,8 +652,7 @@ sub PDL::convolveND {
 EOD
   Pars=>'k0()',
   OtherPars=>'pdl *k; pdl *aa; pdl *a;',
-
-Code => <<'EOD'
+  Code => pp_line_numbers(__LINE__,<<'EOD'),
 /*
  * Direct convolution
  *
@@ -766,7 +732,6 @@ pp_def('contour_segments',
     [o] segs(d,q=CALC(($SIZE(m)-1)*($SIZE(n)-1)*4)); indx [o] cnt();',
   GenericTypes => ['F'],
   Code => <<'EOF',
-PDL_Indx p=0;
 #define PDL_DCALC(vname,c,x1,y1,x2,y2) \
   $GENERIC(points) vname = (c-$data(m=>x1,n=>y1))/($data(m=>x2,n=>y2)-$data(m=>x1,n=>y1))
 #define PDL_PCALC(dname,d,x1,y1,x2,y2) \
@@ -782,6 +747,7 @@ PDL_Indx p=0;
   } while (0)
 #define PDL_CONTOUR_BREAK(x1,y1,x2,y2,c) \
   (($data(m=>x1,n=>y1) < c) != ($data(m=>x2,n=>y2) < c))
+PDL_Indx p=0;
 loop (n=:-1,m=:-1) %{
   PDL_Indx m1=m+1, n1=n+1;
   char brk_0010 = PDL_CONTOUR_BREAK(m,n,m1,n,$c()),
@@ -835,13 +801,6 @@ pp_def('contour_polylines',
     byte [t] seenmap(m,n)',
   GenericTypes => ['F'],
   Code => <<'EOF',
-int dir2xy[4][2] = { /* 0 = east, 1 = south, 2 = west, 3 = north */
-  {1,0}, {0,1}, {-1,0}, {0,-1}
-};
-broadcastloop %{
-PDL_Indx polyind = 0, p = 0;
-loop (n,m) %{ $seenmap() = 0; %} /* & 1 = east, & 2 = south */
-loop (q) %{ $pathendindex() = -1; %}
 #define PDL_DCALC(vname,c,x1,y1,x2,y2) \
   $GENERIC(points) vname = (c-$data(m=>x1,n=>y1))/($data(m=>x2,n=>y2)-$data(m=>x1,n=>y1))
 #define PDL_PCALC(dname,d,x1,y1,x2,y2) \
@@ -862,6 +821,13 @@ loop (q) %{ $pathendindex() = -1; %}
      (dir == 3 && ($seenmap(m=>x,n=>y-1) & (1<<(dir % 2)))) \
    ) && \
    (($data(m=>x,n=>y) < c) != ($data(m=>x+dir2xy[dir][0],n=>y+dir2xy[dir][1]) < c)))
+int dir2xy[4][2] = { /* 0 = east, 1 = south, 2 = west, 3 = north */
+  {1,0}, {0,1}, {-1,0}, {0,-1}
+};
+broadcastloop %{
+PDL_Indx polyind = 0, p = 0;
+loop (n,m) %{ $seenmap() = 0; %} /* & 1 = east, & 2 = south */
+loop (q) %{ $pathendindex() = -1; %}
 loop (n,m) %{
   PDL_Indx m1=m+1, n1=n+1, linex=-1, liney=-1, linedir=-1;
   /* linedir is same as dir, but outside linex/y and facing clockwise */
@@ -1030,9 +996,6 @@ pp_def('path_join',
   OtherPars => 'PDL_Indx d => d; int directed;',
   OtherParsDefaults => { directed => 1 },
   Code => <<'EOF',
-loop (d) %{ $highestoutedge() = -1; $hasinward() = 0; %}
-loop (n) %{ $pathendindex() = -1; %}
-loop (nout) %{ $paths() = -1; %}
 #define PDL_ADJ_ADD(idfrom,idto) \
   do { \
     if (idfrom >= $SIZE(d) || idfrom < 0) \
@@ -1045,6 +1008,9 @@ loop (nout) %{ $paths() = -1; %}
     $outedges(d0=>setind,d1=>idfrom) = idto; \
     $hasinward(d=>idto) = 1; \
   } while (0)
+loop (d) %{ $highestoutedge() = -1; $hasinward() = 0; %}
+loop (n) %{ $pathendindex() = -1; %}
+loop (nout) %{ $paths() = -1; %}
 loop (n) %{
   PDL_Indx from = $e(v=>0), to = $e(v=>1);
   PDL_ADJ_ADD(from,to);
@@ -1184,11 +1150,11 @@ pp_def('combcoords',
   GenericTypes => ['F','D'],
   Pars => 'x(); y(); z();
     float [o]coords(tri=3);',
-  Code => '
-    $coords(tri => 0) = $x();
-    $coords(tri => 1) = $y();
-    $coords(tri => 2) = $z();
-  ',
+  Code => <<'EOF',
+$coords(tri => 0) = $x();
+$coords(tri => 1) = $y();
+$coords(tri => 2) = $z();
+EOF
   DefaultFlow => 1,
   Doc => <<'EOT',
 =for ref
@@ -1308,24 +1274,20 @@ pp_def('attract',
           double ms;
   ',
   Code => <<'EOF',
-double m = $COMP(m);
-double ms = $COMP(ms);
+double m = $COMP(m), ms = $COMP(ms);
 loop(nc,np) %{ $vecs() = 0; %}
 loop(nl) %{
-  int f = $from();
-  int t = $to();
-  double s = $strength();
-  double dist = 0;
-  double tmp;
+  int f = $from(), t = $to();
+  double s = $strength(), dist = 0;
   loop(nc) %{
-    tmp = $coords(np => f) - $coords(np => t);
+    double tmp = $coords(np => f) - $coords(np => t);
     dist += tmp * tmp;
   %}
   s *= ms * dist + m * sqrt(dist);
   loop(nc) %{
-    tmp = $coords(np => f) - $coords(np => t);
-    $vecs(np => f) -= tmp * s;
-    $vecs(np => t) += tmp * s;
+    double tmp = s * ($coords(np => f) - $coords(np => t));
+    $vecs(np => f) -= tmp;
+    $vecs(np => t) += tmp;
   %}
 %}
 EOF
