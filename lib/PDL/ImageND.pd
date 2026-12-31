@@ -94,7 +94,7 @@ sub PDL::convolve {
     return $c;
 }
 EOF
-  RedoDimsCode => <<'EOF',
+  RedoDimsCode => pp_line_numbers(__LINE__, <<'EOF'),
 if ($SIZE(p) != $SIZE(q))
   $CROAK("Arguments do not have the same dimensionality");
 PDL_Indx i, *dimsa = $P(adims), *dimsb = $P(bdims);
@@ -320,7 +320,7 @@ sub PDL::rebin {
   }
 }
 EOF
-  Code => <<'EOF',
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
 PDL_Indx ms = $SIZE(m), nv = $COMP(ns);
 broadcastloop %{
   PDL_Indx i = 0;
@@ -995,7 +995,7 @@ pp_def('path_join',
   ',
   OtherPars => 'PDL_Indx d => d; int directed;',
   OtherParsDefaults => { directed => 1 },
-  Code => <<'EOF',
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
 #define PDL_ADJ_ADD(idfrom,idto) \
   do { \
     if (idfrom >= $SIZE(d) || idfrom < 0) \
@@ -1150,7 +1150,7 @@ pp_def('combcoords',
   GenericTypes => ['F','D'],
   Pars => 'x(); y(); z();
     float [o]coords(tri=3);',
-  Code => <<'EOF',
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
 $coords(tri => 0) = $x();
 $coords(tri => 1) = $y();
 $coords(tri => 2) = $z();
@@ -1177,7 +1177,7 @@ pp_def('repulse',
     double c;
     double d;
   ',
-  Code => <<'EOF',
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
 dTHX;
 broadcastloop %{
 double a = $COMP(a);
@@ -1273,7 +1273,7 @@ pp_def('attract',
           double m;
           double ms;
   ',
-  Code => <<'EOF',
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
 double m = $COMP(m), ms = $COMP(ms);
 loop(nc,np) %{ $vecs() = 0; %}
 loop(nl) %{
