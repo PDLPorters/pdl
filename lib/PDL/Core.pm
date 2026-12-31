@@ -4246,6 +4246,8 @@ sub _file_map_sv {
 sub _file_map_open {
   require Fcntl;
   my ($name, $len, $shared, $writable, $creat, $perms, $trunc) = @_;
+  die "Tried to map too-small file: '$name' length @{[-s $name]} not $len\n"
+    if !$creat and -e $name and -s $name < $len; # if not exist catch later
   my $mode = ($writable && $shared ? Fcntl::O_RDWR() : Fcntl::O_RDONLY());
   $mode |= Fcntl::O_CREAT() if $creat;
   sysopen my $fh, $name, $mode, $perms

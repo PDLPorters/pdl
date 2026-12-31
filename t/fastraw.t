@@ -93,7 +93,12 @@ SKIP:
   my $ptr_fmt = $Config::Config{ptrsize} == 8 ? 'Q' : 'L';
   my $a1 = unpack $ptr_fmt, pack 'p', $$r; # where the string of the scalar is now
   is $a1, $a0, 'mapped SV in same place after get_dataref';
-  undef $x; undef $c; cleanfiles();
+  undef $x; undef $c;
+  eval { mapfraw($name,{Datatype=>cdouble, Dims=>[100]}) };
+  like $@, qr/Tried to map too-small file/;
+  cleanfiles();
+  eval { mapfraw('nonexist',{Datatype=>cdouble, Dims=>[100]}) };
+  like $@, qr/Error opening file 'nonexist'/;
 }
 
 done_testing;

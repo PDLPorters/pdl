@@ -22,6 +22,7 @@
 - add PDL_IS_DTYPE_VALID macro
 - add PDL::Guide::Migration::IDL
 - sequence, xvals, yvals, etc no longer warn about bad values if input has badflag set (#582) - thanks @goosh-gh
+- IO::FastRaw::mapfraw now refuses to map too-small - thanks @wlmb for report on mailing list
 
 2.106 2026-08-19
 - mkgen can now extract .pod.PL, PDL::Index is now created from such
