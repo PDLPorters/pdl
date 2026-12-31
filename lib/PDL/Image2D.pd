@@ -57,53 +57,57 @@ EOD
 #################################################
 
 pp_def('polyfill_pp',
-    HandleBad => 0, # a marker
-    Pars => '[io] im(m,n); float ps(two=2,np); int col()',
-    GenericTypes => ['L'],
-    CHeader => qq{void polyfill(PDL_Long *image, int wx, int wy, float *ps, int n, PDL_Long col, int *ierr);\n},
-    Code => 'int ierr = 0, nerr;
-             broadcastloop %{
-               polyfill($P(im), $SIZE(m), $SIZE(n), $P(ps), $SIZE(np), $col(), &nerr);
-               ierr = PDLMAX(ierr, nerr);
-             %}
-             if (ierr) warn("errors during polygonfilling");
-             ',
-    Doc => undef,
-    PMFunc => ''
+  HandleBad => 0, # a marker
+  Pars => '[io] im(m,n); float ps(two=2,np); int col()',
+  GenericTypes => ['L'],
+  CHeader => qq{void polyfill(PDL_Long *image, int wx, int wy, float *ps, int n, PDL_Long col, int *ierr);\n},
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
+int ierr = 0, nerr;
+broadcastloop %{
+  polyfill($P(im), $SIZE(m), $SIZE(n), $P(ps), $SIZE(np), $col(), &nerr);
+  ierr = PDLMAX(ierr, nerr);
+%}
+if (ierr) warn("errors during polygonfilling");
+EOF
+  Doc => undef,
+  PMFunc => ''
 );
 
 my %pnpolyFields = (
-	'pnpoly_pp' => {'pars' => 'a(m,n); ps(k,l); int [o] msk(m,n)', 'special' => '$msk() = c;'},
-	'pnpolyfill_pp' => {'pars' => '[io] a(m,n); ps(k,l); int col()', 'special' => 'if(c) { $a() = $col(); }'}
+  pnpoly_pp => {
+    pars => 'a(m,n); ps(k,l); int [o] msk(m,n)',
+    special => '$msk() = c;',
+  },
+  pnpolyfill_pp => {
+    pars => '[io] a(m,n); ps(k,l); int col()',
+    special => 'if (c) { $a() = $col(); }',
+  },
 );
-
 for my $name (sort keys %pnpolyFields) {
-	pp_def($name,
-		HandleBad => 0,
-		PMFunc => '',
-		Doc => undef,
-		Pars => $pnpolyFields{$name}->{'pars'},
-		Code => '
-#define VERTX(q) $ps(k=>0,l=>q)
-#define VERTY(q) $ps(k=>1,l=>q)
-
-broadcastloop %{
-  loop(n,m) %{
-    PDL_Indx j = $SIZE(l)-1, c = 0;
-    loop (l) %{
-      if ( ((VERTY(l)>n) != (VERTY(j)>n)) &&
-	(m < (VERTX(j)-VERTX(l)) * (n-VERTY(l)) / (VERTY(j)-VERTY(l)) + VERTX(l)) )
-	c = !c;
-      j = l;
-    %}
-    ' . $pnpolyFields{$name}{special} .'
+  my ($pars, $special) = @{$pnpolyFields{$name}}{qw(pars special)};
+  pp_def($name,
+    HandleBad => 0,
+    PMFunc => '',
+    Doc => undef,
+    Pars => $pars,
+    Code => pp_line_numbers(__LINE__,<<EOF),
+#define VERTX(q) \$ps(k=>0,l=>q)
+#define VERTY(q) \$ps(k=>1,l=>q)
+loop(n,m) %{
+  PDL_Indx j = \$SIZE(l)-1, c = 0;
+  loop (l) %{
+    if (((VERTY(l)>n) != (VERTY(j)>n)) &&
+      (m < (VERTX(j)-VERTX(l)) * (n-VERTY(l)) / (VERTY(j)-VERTY(l)) + VERTX(l))
+    )
+      c = !c;
+    j = l;
   %}
+  $special
 %}
-
 #undef VERTX
 #undef VERTY
-'
-	);
+EOF
+  );
 }
 
 pp_export_nothing();   # Clear the export list
@@ -135,67 +139,58 @@ my %init =
 # (along with [pq]off and [pq]_size)
 #
 sub init_map {
-    my $var = shift;
-
-    my $loop = $var;
-    my $loop2 = "${var}2";
-
-    my $href = $init{$var} ||
-	die "ERROR: unknown variable sent to init_map()\n";
-    my $size = $href->{size} ||
-	die "ERROR: unable to find size for $var\n";
-    my $off  = $href->{off} ||
-	die "ERROR: unable to find off for $var\n";
-    my $init = $href->{init} ||
-	die "ERROR: unable to find init for $var\n";
-
-    return
-"for ( $loop = $init; $loop< $size; ${loop}++) {
-    $loop2 = $loop + $off;
-    switch (opt) {
-       case 1:      /* REFLECT */
-          if (${loop2}<0)
-             $loop2 = -${loop2}-1;
-          else if ($loop2 >= $size)
-             $loop2 = 2*${size}-(${loop2}+1);
-          break;
-       case 2:      /* TRUNCATE */
-          if (${loop2}<0 || ${loop2} >= $size)
-             $loop2 = -1;
-          break;
-       case 3:      /* REPLICATE */
-          if (${loop2}<0)
-             $loop2 = 0;
-          if (${loop2} >= $size)
-             $loop2 = $size-1;
-          break;
-       default:
-           REALMOD($loop2,$size);
-    }
-    map${var}\[$loop] = $loop2;
- }\n";
-
+  my $var = shift;
+  my $loop = $var;
+  my $loop2 = "${var}2";
+  my $href = $init{$var} ||
+      die "ERROR: unknown variable sent to init_map()\n";
+  my $size = $href->{size} ||
+      die "ERROR: unable to find size for $var\n";
+  my $off  = $href->{off} ||
+      die "ERROR: unable to find off for $var\n";
+  my $init = $href->{init} ||
+      die "ERROR: unable to find init for $var\n";
+  pp_line_numbers(__LINE__,<<EOF);
+for ( $loop = $init; $loop< $size; ${loop}++) {
+  $loop2 = $loop + $off;
+  switch (opt) {
+    case 1:      /* REFLECT */
+      if (${loop2}<0)
+        $loop2 = -${loop2}-1;
+      else if ($loop2 >= $size)
+        $loop2 = 2*${size}-(${loop2}+1);
+      break;
+    case 2:      /* TRUNCATE */
+      if (${loop2}<0 || ${loop2} >= $size)
+        $loop2 = -1;
+      break;
+    case 3:      /* REPLICATE */
+      if (${loop2}<0)
+        $loop2 = 0;
+      if (${loop2} >= $size)
+        $loop2 = $size-1;
+      break;
+    default:
+         REALMOD($loop2,$size);
+  }
+  map${var}\[$loop] = $loop2;
+}
+EOF
 } # sub: init_map()
 
 sub init_vars {
-    my $sizevars = shift || [qw(m n p q)];
-    my $compvars = shift || [];
-    my $str = "int i,j, i2,j2, poff, qoff;";
-    $str .=
-	'int opt = $COMP(opt);
-	' . join("\n", map "int ${_}_size = \$SIZE(${_});", @$sizevars) . '
-	' . join("\n", map "int ${_}_size = \$COMP(${_}_size);", @$compvars) . '
-         PDL_Indx *mapi = $P(mapi), *mapj = $P(mapj);
-         if ((mapi==NULL) || (mapj==NULL)) $CROAK("Out of Memory");
+  Code => pp_line_numbers(__LINE__,<<EOF),
+PDL_Indx i,j, i2,j2, poff, qoff;
+int opt = \$COMP(opt);
+PDL_Indx @{[join ", ", map "${_}_size = \$SIZE($_)", qw(m n p q)]};
+PDL_Indx *mapi = \$P(mapi), *mapj = \$P(mapj);
+poff = p_size/2; mapi += p_size-1;
+qoff = q_size/2; mapj += q_size-1;
+EOF
+}
 
-         poff = p_size/2; mapi += p_size-1;
-         qoff = q_size/2; mapj += q_size-1;
-';
-
-    return $str;
-} # sub: init_vars()
-
-pp_def('conv2d', Doc=><<'EOD',
+pp_def('conv2d',
+  Doc=><<'EOD',
 =for ref
 
 2D convolution of an array with a kernel (smoothing)
@@ -224,30 +219,30 @@ will be quicker.
 
 =cut
 EOD
-       BadDoc =>
+  BadDoc =>
 'Unlike the FFT routines, conv2d is able to process bad values.',
-       HandleBad => 1,
-        Pars => 'a(m,n); kern(p,q); [o]b(m,n); indx [t]mapi(isize=CALC($SIZE(p) + $SIZE(m))); indx [t]mapj(jsize=CALC($SIZE(q) + $SIZE(n)))',
-        OtherPars => 'int opt;',
-        PMCode => pp_line_numbers(__LINE__,<<'EOF'),
+  HandleBad => 1,
+  Pars => 'a(m,n); kern(p,q); [o]b(m,n); indx [t]mapi(isize=CALC($SIZE(p) + $SIZE(m))); indx [t]mapj(jsize=CALC($SIZE(q) + $SIZE(n)))',
+  OtherPars => 'int opt;',
+  PMCode => pp_line_numbers(__LINE__,<<'EOF'),
 sub PDL::conv2d {
-   my $opt; $opt = pop @_ if ref($_[$#_]) eq 'HASH';
-   die 'Usage: conv2d( a(m,n), kern(p,q), [o]b(m,n), {Options} )'
-      if $#_<1 || $#_>2;
-   my($x,$kern) = @_;
-   my $c = $#_ == 2 ? $_[2] : $x->nullcreate;
-   PDL::_conv2d_int($x,$kern,$c,
-	(!($opt && exists $$opt{Boundary}))?0:$boundary2value{$$opt{Boundary}}
-	);
-   return $c;
+  my $opt = ref($_[-1]) eq 'HASH' ? pop @_ : undef;
+  die 'Usage: conv2d( a(m,n), kern(p,q), [o]b(m,n), {Options} )'
+    if !@_ || @_>3;
+  my ($x,$kern) = @_;
+  my $c = $#_ == 2 ? $_[2] : $x->nullcreate;
+  PDL::_conv2d_int($x,$kern,$c,
+    (!($opt && exists $$opt{Boundary}))?0:$boundary2value{$$opt{Boundary}}
+  );
+  $c;
 }
 EOF
-        GenericTypes => $A,
-        Code =>
-           init_vars() .
-           init_map("i") .
-           init_map("j") .
-pp_line_numbers(__LINE__, <<'EOF'),
+  GenericTypes => $A,
+  Code =>
+    init_vars() .
+    init_map("i") .
+    init_map("j") .
+    pp_line_numbers(__LINE__, <<'EOF'),
 broadcastloop %{
 loop(n,m) %{
   PDL_IF_BAD(int flag = 0;,)
@@ -273,7 +268,8 @@ loop(n,m) %{
 EOF
 ); # pp_def: conv2d
 
-pp_def('med2d', Doc=> <<'EOD',
+pp_def('med2d',
+  Doc=> <<'EOD',
 =for ref
 
 2D median-convolution of an array with a kernel (smoothing)
@@ -301,13 +297,13 @@ is rather pointless)
 
 =cut
 EOD
-       BadDoc =>
+  BadDoc =>
 'Bad values are ignored in the calculation. If all elements within the
 kernel are bad, the output is set bad.',
-       HandleBad => 1,
-        Pars => 'a(m,n); kern(p,q); [o]b(m,n); double+ [t]tmp(pq=CALC($SIZE(p)*$SIZE(q))); indx [t]mapi(isize=CALC($SIZE(p) + $SIZE(m))); indx [t]mapj(jsize=CALC($SIZE(q) + $SIZE(n)))',
-        OtherPars => 'int opt;',
-        PMCode => pp_line_numbers(__LINE__, <<'EOF'),
+  HandleBad => 1,
+  Pars => 'a(m,n); kern(p,q); [o]b(m,n); double+ [t]tmp(pq=CALC($SIZE(p)*$SIZE(q))); indx [t]mapi(isize=CALC($SIZE(p) + $SIZE(m))); indx [t]mapj(jsize=CALC($SIZE(q) + $SIZE(n)))',
+  OtherPars => 'int opt;',
+  PMCode => pp_line_numbers(__LINE__, <<'EOF'),
 sub PDL::med2d {
    my $opt; $opt = pop @_ if ref($_[$#_]) eq 'HASH';
    die 'Usage: med2d( a(m,n), kern(p,q), [o]b(m,n), {Options} )'
@@ -322,14 +318,14 @@ sub PDL::med2d {
    return $c;
 }
 EOF
-        CHeader => pp_line_numbers(__LINE__, <<'EOF'),
+  CHeader => pp_line_numbers(__LINE__, <<'EOF'),
 PDL_TYPELIST_FLOATREAL(PDL_QSORT)
 EOF
-        Code =>
-           init_vars() .
-           init_map("i") .
-           init_map("j") .
-pp_line_numbers(__LINE__, <<'EOF'),
+  Code =>
+    init_vars() .
+    init_map("i") .
+    init_map("j") .
+    pp_line_numbers(__LINE__, <<'EOF'),
 broadcastloop %{
 loop (n,m) %{
   PDL_Indx count = 0;
@@ -407,13 +403,13 @@ sub PDL::med2df {
    return $c;
 }
 EOF
-        Code =>
-           init_vars() .
-           init_map("i") .
-           init_map("j") .
-'
-  $GENERIC() tmp[p_size*q_size];
-  broadcastloop %{
+  Code =>
+    init_vars() .
+    init_map("i") .
+    init_map("j") .
+    pp_line_numbers(__LINE__, <<'EOF'),
+$GENERIC() tmp[p_size*q_size];
+broadcastloop %{
   loop (n,m) %{
      int count = 0;
      loop (q) %{
@@ -425,69 +421,65 @@ EOF
      %}
      $b() = quick_select_$PPSYM() (tmp, count );
   %}
-  %}
-',
-
+%}
+EOF
 ); # pp_def: med2df
 
 pp_addhdr(<<'EOH');
 #define EZ(x) ez ? 0 : (x)
 EOH
 pp_def('box2d',
-       Pars => 'a(n,m); [o] b(n,m)',
-       OtherPars => 'int wx; int wy; int edgezero',
-       GenericTypes => $A,
-       Code => '
-                register int nx = 0.5*$COMP(wx);
-                register int ny = 0.5*$COMP(wy);
-		register int ez = $COMP(edgezero);
-                PDL_CLDouble div, sum, lsum;
-                int ind1,ind2,first;
-
-		div = 1/((2.0*nx+1)*(2.0*ny+1));
-
-		broadcastloop %{
-		  first = 1;
-		  loop (m,n=:nx) %{
-		    ind1 = $SIZE(n)-1-n;  /* rightmost strip */
-		    $b() = EZ($a());
-		    $b(n=>ind1) = EZ($a(n=>ind1));
-                  %}
-		  loop (n,m=:ny) %{
-		    ind1 = $SIZE(m)-1-m;  /* topmost strip */
-		    $b() = EZ($a());
-		    $b(m=>ind1) = EZ($a(m=>ind1));
-		  %}
-		  loop (m=ny:-ny) %{
-		    if (first) {
-		       first = 0;
-		       lsum = 0;
-		       PDL_Indx m_outer = m;
-		       loop (m=m_outer-ny:m_outer+ny+1,n=:2*nx+1) %{
-			 lsum += $a(); /* initialize sum */
-		       %}
-		    } else {
-			ind1 = m-ny-1;
-			ind2 = m+ny;
-			loop (n=:2*nx+1) %{
-			  lsum -= $a(m=>ind1); /* remove top pixels */
-			  lsum += $a(m=>ind2); /* add bottom pixels */
-			%}
-		    }
-		    sum = lsum;
-		    $b(n=>nx) = div*sum;     /* and assign */
-		    loop (n=nx+1:-nx) %{ /* loop along line */
-		      ind1 = n-nx-1;
-		      ind2 = n+nx;
-		      PDL_Indx m_outer = m;
-		      loop (m=m_outer-ny:m_outer+ny+1) %{
-			sum -= $a(n=>ind1); /* remove leftmost data */
-			sum += $a(n=>ind2); /* and add rightmost */
-		      %}
-		      $b() = div*sum;         /* and assign */
-		    %}
-		  %}
-		%}',
+  Pars => 'a(n,m); [o] b(n,m)',
+  OtherPars => 'int wx; int wy; int edgezero',
+  GenericTypes => $A,
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
+register int nx = 0.5*$COMP(wx);
+register int ny = 0.5*$COMP(wy);
+register int ez = $COMP(edgezero);
+PDL_CLDouble div = 1/((2.0*nx+1)*(2.0*ny+1)), lsum;
+broadcastloop %{
+  int first = 1;
+  loop (m,n=:nx) %{
+    PDL_Indx ind1 = $SIZE(n)-1-n;  /* rightmost strip */
+    $b() = EZ($a());
+    $b(n=>ind1) = EZ($a(n=>ind1));
+  %}
+  loop (n,m=:ny) %{
+    PDL_Indx ind1 = $SIZE(m)-1-m;  /* topmost strip */
+    $b() = EZ($a());
+    $b(m=>ind1) = EZ($a(m=>ind1));
+  %}
+  loop (m=ny:-ny) %{
+    if (first) {
+       first = 0;
+       lsum = 0;
+       PDL_Indx m_outer = m;
+       loop (m=m_outer-ny:m_outer+ny+1,n=:2*nx+1) %{
+         lsum += $a(); /* initialize sum */
+       %}
+    } else {
+        PDL_Indx ind1 = m-ny-1;
+        PDL_Indx ind2 = m+ny;
+        loop (n=:2*nx+1) %{
+          lsum -= $a(m=>ind1); /* remove top pixels */
+          lsum += $a(m=>ind2); /* add bottom pixels */
+        %}
+    }
+    PDL_CLDouble sum = lsum;
+    $b(n=>nx) = div*sum;     /* and assign */
+    loop (n=nx+1:-nx) %{ /* loop along line */
+      PDL_Indx ind1 = n-nx-1;
+      PDL_Indx ind2 = n+nx;
+      PDL_Indx m_outer = m;
+      loop (m=m_outer-ny:m_outer+ny+1) %{
+        sum -= $a(n=>ind1); /* remove leftmost data */
+        sum += $a(n=>ind2); /* and add rightmost */
+      %}
+      $b() = div*sum;         /* and assign */
+    %}
+  %}
+%}
+EOF
        Doc => << 'EOD',
 =for ref
 
@@ -513,12 +505,8 @@ approximately linearly with window size.
 EOD
 ); # pp_def box2d
 
-=head2 patch2d
-
-=cut
-
 pp_def('patch2d',
-       Doc=><<'EOD',
+  Doc=><<'EOD',
 
 =for ref
 
@@ -532,37 +520,34 @@ copied across.
 =cut
 
 EOD
-       BadDoc =>
+  BadDoc =>
 'This routine does not handle bad values - use L</patchbad2d> instead',
-       HandleBad => 0,
-        Pars => 'a(m,n); int bad(m,n); [o]b(m,n);',
-        GenericTypes => $A,
-        Code =>
-        'PDL_Indx i1,j1, i2,j2, norm;
-         PDL_CLDouble tmp;
-      broadcastloop %{
-         loop (n,m) %{
-           $b() = $a();
-           if (!$bad()) continue;
-           tmp = 0; norm=0;
-           for(j1=-1; j1<=1; j1++) {
-              j2 = n+j1;
-              if ( j2<0 || j2>=$SIZE(n) ) continue;
-              for(i1=-1; i1<=1; i1++) {
-                 /* ignore central pixel, which we know is bad */
-                 if ( i1==0 && j1==0 ) continue;
-                 i2 = m+i1;
-                 if ( i2<0 || i2>=$SIZE(m) || $bad(m=>i2,n=>j2) ) continue;
-                 tmp += $a(m=>i2,n=>j2);
-                 norm++;
-              } /* for: i1 */
-           } /* for: j1 */
-           if (norm>0) {  /* Patch */
-              $b() = tmp/norm;
-           }
-         %}
-      %} /* broadcastloop */
-         ', # Code
+  HandleBad => 0,
+  Pars => 'a(m,n); int bad(m,n); [o]b(m,n);',
+  GenericTypes => $A,
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
+loop (n,m) %{
+  $b() = $a();
+  if (!$bad()) continue;
+  PDL_CLDouble tmp = 0;
+  PDL_Indx norm = 0, i1, j1;
+  for (j1=-1; j1<=1; j1++) {
+    PDL_Indx j2 = n+j1;
+    if ( j2<0 || j2>=$SIZE(n) ) continue;
+    for (i1=-1; i1<=1; i1++) {
+      /* ignore central pixel, which we know is bad */
+      if ( i1==0 && j1==0 ) continue;
+      PDL_Indx i2 = m+i1;
+      if ( i2<0 || i2>=$SIZE(m) || $bad(m=>i2,n=>j2) ) continue;
+      tmp += $a(m=>i2,n=>j2);
+      norm++;
+    } /* for: i1 */
+  } /* for: j1 */
+  if (norm>0) {  /* Patch */
+    $b() = tmp/norm;
+  }
+%}
+EOF
 );
 
 pp_def('patchbad2d',
@@ -621,7 +606,7 @@ EOF
 );
 
 pp_def('max2d_ind',
-      Doc=><<'EOD',
+  Doc=><<'EOD',
 
 =for ref
 
@@ -632,36 +617,33 @@ Contributed by Tim Jenness
 =cut
 
 EOD
-
-      BadDoc=><<'EOD',
-
+  BadDoc=><<'EOD',
 Bad values are excluded from the search. If all pixels
 are bad then the output is set bad.
-
 EOD
-
-       HandleBad => 1,
-        Pars => 'a(m,n); [o]val(); int [o]x(); int[o]y();',
-        Code => '
-        PDL_LDouble cur = 0;
-        PDL_Indx curind1 = PDL_IF_BAD(-1,0), curind2 = PDL_IF_BAD(-1,0);
-        loop(m,n) %{
-          if (!(PDL_IF_BAD($ISGOOD(a()) &&,) ( (!n && !m) || $a() > cur || isnan(cur)))) continue;
-          cur = $a(); curind1 = m; curind2 = n;
-        %}
-        PDL_IF_BAD(if ( curind1 < 0 ) {
-          $SETBAD(val());
-          $SETBAD(x());
-          $SETBAD(y());
-        } else,) {
-          $val() = cur;
-          $x()   = curind1;
-          $y()   = curind2;
-	}
-        ');
+  HandleBad => 1,
+  Pars => 'a(m,n); [o]val(); int [o]x(); int[o]y();',
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
+PDL_LDouble cur = 0;
+PDL_Indx curind1 = PDL_IF_BAD(-1,0), curind2 = PDL_IF_BAD(-1,0);
+loop(m,n) %{
+  if (!(PDL_IF_BAD($ISGOOD(a()) &&,) ( (!n && !m) || $a() > cur || isnan(cur)))) continue;
+  cur = $a(); curind1 = m; curind2 = n;
+%}
+PDL_IF_BAD(if ( curind1 < 0 ) {
+  $SETBAD(val());
+  $SETBAD(x());
+  $SETBAD(y());
+} else,) {
+  $val() = cur;
+  $x()   = curind1;
+  $y()   = curind2;
+}
+EOF
+);
 
 pp_def('centroid2d',
-        Doc=><<'EOD',
+  Doc=><<'EOD',
 =for ref
 
 Refine a list of object positions in 2D image by centroiding in a box
@@ -671,14 +653,14 @@ is C<+/- $box/2>.
 
 =cut
 EOD
-        BadDoc=><<'EOD',
+  BadDoc=><<'EOD',
 Bad pixels are excluded from the centroid calculation. If all elements are
 bad (or the pixel sum is 0 - but why would you be centroiding
 something with negatives in...) then the output values are set bad.
 EOD
-       HandleBad => 1,
-	Pars => 'im(m,n); x(); y(); box(); [o]xcen(); [o]ycen();',
-	Code => '
+  HandleBad => 1,
+  Pars => 'im(m,n); x(); y(); box(); [o]xcen(); [o]ycen();',
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
 PDL_LDouble sum = 0, sumx = 0, sumy = 0;
 PDL_Indx i1 = $x() - $box()/2;
 PDL_Indx i2 = $x() + $box()/2 + 1;
@@ -697,13 +679,13 @@ loop (n=j1:j2,m=i1:i2) %{
  * - should use a better check than != 0.0  ...
  */
 PDL_IF_BAD(if ( sum == 0.0 ) {
-   $SETBAD(xcen());
-   $SETBAD(ycen());
+  $SETBAD(xcen());
+  $SETBAD(ycen());
 } else,) {
-   $xcen() = sumx/sum;
-   $ycen() = sumy/sum;
+  $xcen() = sumx/sum;
+  $ycen() = sumy/sum;
 }
-'
+EOF
 );
 
 pp_add_exported('', 'crop');
@@ -772,7 +754,7 @@ This is just a front-end to ccNcompt.  See also L</cc8compt>.
 =cut
 
 sub PDL::cc8compt{
-return ccNcompt(shift,8);
+  ccNcompt(shift,8);
 }
 *cc8compt = \&PDL::cc8compt;
 
@@ -783,7 +765,8 @@ return ccNcompt(shift,4);
 
 EOPM
 
-pp_def('ccNcompt',Doc=>'
+pp_def('ccNcompt',
+  Doc=>'
 
 =for ref
 
@@ -806,102 +789,84 @@ where the second parameter specifies the connectivity (4 or 8) of the labeling.
 =cut
 
 ',
-       HandleBad => 0, # a marker
-        Pars => 'a(m,n); int+ [o]b(m,n);',
-        OtherPars => 'int con',
-        CHeader => qq{void AddEquiv(PDL_Long* equiv, PDL_Long i, PDL_Long j);\n},
-        Code => '
+  HandleBad => 0, # a marker
+  Pars => 'a(m,n); int+ [o]b(m,n);',
+  OtherPars => 'int con',
+  CHeader => qq{void AddEquiv(PDL_Long* equiv, PDL_Long i, PDL_Long j);\n},
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
+PDL_Long i,k;
+PDL_Long newlabel;
+PDL_Long neighbour[4];
+PDL_Long nfound;
+PDL_Long pass,count,next,this;
+PDL_Long *equiv = NULL;
+PDL_Long i1,j1,i2;
 
-      PDL_Long i,k;
-      PDL_Long newlabel;
-      PDL_Long neighbour[4];
-      PDL_Long nfound;
-      PDL_Long pass,count,next,this;
-      PDL_Long *equiv = NULL;
-      PDL_Long i1,j1,i2;
+if ($COMP(con)!=4 && $COMP(con)!=8)
+  $CROAK("In ccNcompt, connectivity must be 4 or 8, you gave %d",$COMP(con));
+loop(n,m) %{ /* Copy */
+  $b() = $a();
+%}
 
-      if ($COMP(con)!=4 && $COMP(con)!=8)
-         $CROAK("In ccNcompt, connectivity must be 4 or 8, you gave %d",$COMP(con));
-      loop(n,m) %{ /* Copy */
-         $b() = $a();
-      %}
-
-      /* 1st pass counts max possible compts, 2nd records equivalences */
-
-      for (pass = 0; pass<2; pass++) {
-
-      if (pass==1) {
-         equiv = (PDL_Long*) malloc((newlabel+1)*sizeof(PDL_Long));
-         if (equiv==(PDL_Long*)0)
-            $CROAK("Out of memory");
-         for(i=0;i<=newlabel;i++)
-             equiv[i]=i;
+/* 1st pass counts max possible compts, 2nd records equivalences */
+for (pass = 0; pass<2; pass++) {
+  if (pass==1) {
+    equiv = (PDL_Long*) malloc((newlabel+1)*sizeof(PDL_Long));
+    if (equiv==(PDL_Long*)0)
+      $CROAK("Out of memory");
+    for(i=0;i<=newlabel;i++)
+      equiv[i]=i;
+  }
+  newlabel = 1; /* Running label */
+  loop (n,m) %{ /* Loop over image pixels */
+    nfound = 0; /* Number of neighbour >0 */
+    i1 = m-1; j1 = n-1; i2 = m+1; /*West x, North y, East x*/
+    if ($b() > 0) { /* Check 4 neighbour already seen */
+      if (m>0 && $b(m=>i1)>0) /*West*/
+        neighbour[nfound++] = $b(m=>i1); /* Store label of it */
+      if (n>0 && $b(n=>j1)>0) /*North*/
+        neighbour[nfound++] = $b(n=>j1);
+      if (n>0 && m>0  && $b(m=>i1, n=>j1)>0 && $COMP(con) == 8) /*North-West*/
+        neighbour[nfound++] = $b(m=>i1, n=>j1);
+      if (n>0 && m<($SIZE(m)-1) && $b(m=>i2, n=>j1)>0 && $COMP(con) == 8) /*North-East*/
+        neighbour[nfound++] = $b(m=>i2, n=>j1);
+      if (nfound==0)  { /* Assign new label */
+        $b() = newlabel++;
+      } else {
+        $b() =  neighbour[0];
+        if (nfound>1 && pass == 1) {  /* Assign equivalents */
+          for(k=1; k<nfound; k++)
+            AddEquiv( equiv, (PDL_Long)$b(), neighbour[k] );
+        }
       }
+    } else {  /* No label */
+      $b() = 0;
+    }
+  %} /* End of image loop */
+} /* Passes */
 
-      newlabel = 1; /* Running label */
+/* Replace each cycle by single label */
+count = 0;
+for (i = 1; i <= newlabel; i++)
+  if ( i <= equiv[i] ) {
+    count++;
+    this = i;
+    while ( equiv[this] != i ) {
+      next = equiv[this];
+      equiv[this] = count;
+      this = next;
+    }
+    equiv[this] = count;
+  }
 
-      loop (n,m) %{ /* Loop over image pixels */
-            nfound = 0; /* Number of neighbour >0 */
+/* Now remove equivalences */
+loop (n,m) %{ /* Loop over image pixels */
+  $b() = equiv[(PDL_Long)$b()] ;
+%}
 
-            i1 = m-1; j1 = n-1; i2 = m+1; /*West x, North y, East x*/
-
-            if ($b() > 0) { /* Check 4 neighbour already seen */
-
-               if (m>0 && $b(m=>i1)>0) /*West*/
-                   neighbour[nfound++] = $b(m=>i1); /* Store label of it */
-               if (n>0 && $b(n=>j1)>0) /*North*/
-                   neighbour[nfound++] = $b(n=>j1);
-               if (n>0 && m>0  && $b(m=>i1, n=>j1)>0 && $COMP(con) == 8) /*North-West*/
-                   neighbour[nfound++] = $b(m=>i1, n=>j1);
-               if (n>0 && m<($SIZE(m)-1) && $b(m=>i2, n=>j1)>0 && $COMP(con) == 8) /*North-East*/
-                   neighbour[nfound++] = $b(m=>i2, n=>j1);
-
-               if (nfound==0)  { /* Assign new label */
-                  $b() = newlabel++;
-               }
-               else {
-                  $b() =  neighbour[0];
-                  if (nfound>1 && pass == 1) {  /* Assign equivalents */
-                      for(k=1; k<nfound; k++)
-                         AddEquiv( equiv, (PDL_Long)$b(),
-                            neighbour[k] );
-                  }
-               }
-            }
-
-            else {  /* No label */
-
-               $b() = 0;
-            }
-
-      %} /* End of image loop */
-
-      } /* Passes */
-
-      /* Replace each cycle by single label */
-
-       count = 0;
-       for (i = 1; i <= newlabel; i++)
-         if ( i <= equiv[i] ) {
-             count++;
-             this = i;
-             while ( equiv[this] != i ) {
-               next = equiv[this];
-               equiv[this] = count;
-               this = next;
-             }
-          equiv[this] = count;
-         }
-
-
-      /* Now remove equivalences */
-
-      loop (n,m) %{ /* Loop over image pixels */
-           $b()   = equiv[ (PDL_Long) $b()  ] ;
-      %}
-
-      free(equiv); /* Tidy */
-');
+free(equiv); /* Tidy */
+EOF
+);
 
 pp_add_exported('polyfill');
 pp_addpm(<<'EOPM');
@@ -1123,26 +1088,25 @@ rotnewsz(m,n,angle)
 ');
 
 pp_def('rot2d',
-       HandleBad => 0,
-	Pars => 'im(m,n); float angle(); bg(); int aa(); [o] om(p,q)',
-	GenericTypes => $A,
-	Code => 'int ierr;
-		 if ((ierr = rotate($P(im),$P(om),$SIZE(m),$SIZE(n),$SIZE(p),
-			$SIZE(q),$angle(),$bg(),$aa())) != 0) {
-			if (ierr == -1)
-				$CROAK("error during rotate, wrong angle");
-			else
-				$CROAK("wrong output dims, did you set them?");
-		}',
-	RedoDimsCode => '
-			if (getnewsize($SIZE(m),$SIZE(n),
-				$angle(), &$SIZE(p),
-				&$SIZE(q)) != 0)
-			   $CROAK("error during rotate, wrong angle");
-			/* printf("o: %d, p: %d\n",ncols,nrows); */
-			',
-	GenericTypes => ['B'],
-	Doc => << 'EOD',
+  HandleBad => 0,
+  Pars => 'im(m,n); float angle(); bg(); int aa(); [o] om(p,q)',
+  GenericTypes => $A,
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
+int ierr;
+if ((ierr = rotate($P(im),$P(om),$SIZE(m),$SIZE(n),$SIZE(p),
+  $SIZE(q),$angle(),$bg(),$aa())) != 0) {
+  if (ierr == -1)
+    $CROAK("error during rotate, wrong angle");
+  else
+    $CROAK("wrong output dims, did you set them?");
+}
+EOF
+  RedoDimsCode => pp_line_numbers(__LINE__,<<'EOF'),
+if (getnewsize($SIZE(m),$SIZE(n), $angle(), &$SIZE(p), &$SIZE(q)) != 0)
+   $CROAK("error during rotate, wrong angle");
+EOF
+  GenericTypes => ['B'],
+  Doc => << 'EOD',
 
 =for ref
 
@@ -1176,52 +1140,53 @@ EOD
 );
 
 pp_def('bilin2d',
-       HandleBad => 0,
-    Pars => 'Int(n,m); [io] O(q,p)',
-    Doc=><<'EOD',
+  HandleBad => 0,
+  Pars => 'Int(n,m); [io] O(q,p)',
+  Doc=><<'EOD',
 =for ref
 
 Bilinearly maps the first ndarray in the second. The
 interpolated values are actually added to the second
 ndarray which is supposed to be larger than the first one.
 EOD
-    GenericTypes => $A,
-    RedoDimsCode =>'
-     if ($SIZE(q)<$SIZE(n) || $SIZE(p)<$SIZE(m))
-       $CROAK("the second matrix must be greater than first!");
-    ',
-    Code =>'
-  PDL_CLDouble dx = ((PDL_CLDouble) ($SIZE(n)-1)) / ($SIZE(q)-1);
-  PDL_CLDouble dy = ((PDL_CLDouble) ($SIZE(m)-1)) / ($SIZE(p)-1);
-  broadcastloop %{
-    PDL_CLDouble x=0;
-    loop (q) %{
-      PDL_CLDouble y = 0;
-      loop (p) %{
-        PDL_Indx ii = floor(x);
-        if (ii>=($SIZE(n)-1)) ii = $SIZE(n)-2;
-        PDL_Indx jj = floor(y);
-        if (jj>=($SIZE(m)-1)) jj = $SIZE(m)-2;
-        PDL_Indx ii1 = ii+1;
-        PDL_Indx jj1 = jj+1;
-        PDL_CLDouble y1 = $Int(n=>ii,m=>jj);
-        PDL_CLDouble y2 = $Int(n=>ii1,m=>jj);
-        PDL_CLDouble y3 = $Int(n=>ii1,m=>jj1);
-        PDL_CLDouble y4 = $Int(n=>ii,m=>jj1);
-        PDL_CLDouble t = x-ii;
-        PDL_CLDouble u = y-jj;
-        $O() += (1-t)*(1-u)*y1 + t*(1-u)*y2 + t*u*y3 + (1-t)*u*y4;
-        y+=dy;
-      %}
-      x+=dx;
+  GenericTypes => $A,
+  RedoDimsCode => pp_line_numbers(__LINE__,<<'EOF'),
+if ($SIZE(q)<$SIZE(n) || $SIZE(p)<$SIZE(m))
+  $CROAK("the second matrix must be greater than first!");
+EOF
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
+PDL_CLDouble dx = ((PDL_CLDouble) ($SIZE(n)-1)) / ($SIZE(q)-1);
+PDL_CLDouble dy = ((PDL_CLDouble) ($SIZE(m)-1)) / ($SIZE(p)-1);
+broadcastloop %{
+  PDL_CLDouble x=0;
+  loop (q) %{
+    PDL_CLDouble y = 0;
+    loop (p) %{
+      PDL_Indx ii = floor(x);
+      if (ii>=($SIZE(n)-1)) ii = $SIZE(n)-2;
+      PDL_Indx jj = floor(y);
+      if (jj>=($SIZE(m)-1)) jj = $SIZE(m)-2;
+      PDL_Indx ii1 = ii+1;
+      PDL_Indx jj1 = jj+1;
+      PDL_CLDouble y1 = $Int(n=>ii,m=>jj);
+      PDL_CLDouble y2 = $Int(n=>ii1,m=>jj);
+      PDL_CLDouble y3 = $Int(n=>ii1,m=>jj1);
+      PDL_CLDouble y4 = $Int(n=>ii,m=>jj1);
+      PDL_CLDouble t = x-ii;
+      PDL_CLDouble u = y-jj;
+      $O() += (1-t)*(1-u)*y1 + t*(1-u)*y2 + t*u*y3 + (1-t)*u*y4;
+      y+=dy;
     %}
+    x+=dx;
   %}
-');
+%}
+EOF
+);
 
 pp_def('rescale2d',
-       HandleBad => 0,
-    Pars => 'Int(m,n); [io] O(p,q)',
-    Doc=><<'EOD',
+  HandleBad => 0,
+  Pars => 'Int(m,n); [io] O(p,q)',
+  Doc=><<'EOD',
 =for ref
 
 The first ndarray is rescaled to the dimensions of the second
@@ -1233,9 +1198,9 @@ tracking, consider using L<PDL::Transform::map|PDL::Transform/map>
 instead: it does these things, at some speed penalty compared to
 rescale2d.
 EOD
-    GenericTypes => $A,
-    Code =>'
-if($SIZE(p) >= $SIZE(m) && $SIZE(q) >= $SIZE(n)) {
+  GenericTypes => $A,
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
+if ($SIZE(p) >= $SIZE(m) && $SIZE(q) >= $SIZE(n)) {
   PDL_LDouble kx = ((PDL_LDouble) $SIZE(p)) / $SIZE(m);
   PDL_LDouble ky = ((PDL_LDouble) $SIZE(q)) / $SIZE(n);
   broadcastloop %{
@@ -1253,7 +1218,7 @@ if($SIZE(p) >= $SIZE(m) && $SIZE(q) >= $SIZE(n)) {
     %}
   %}
 }
-else if($SIZE(p) < $SIZE(m) && $SIZE(q) < $SIZE(n)) {
+else if ($SIZE(p) < $SIZE(m) && $SIZE(q) < $SIZE(n)) {
   PDL_LDouble kx = ((PDL_LDouble) $SIZE(m)) / $SIZE(p);
   PDL_LDouble ky = ((PDL_LDouble) $SIZE(n)) / $SIZE(q);
   broadcastloop %{
@@ -1275,7 +1240,7 @@ else if($SIZE(p) < $SIZE(m) && $SIZE(q) < $SIZE(n)) {
     %}
   %}
 }
-else if($SIZE(p) >= $SIZE(m) && $SIZE(q) < $SIZE(n)) {
+else if ($SIZE(p) >= $SIZE(m) && $SIZE(q) < $SIZE(n)) {
   PDL_LDouble kx = ((PDL_LDouble) $SIZE(p)) / $SIZE(m);
   PDL_LDouble ky = ((PDL_LDouble) $SIZE(n)) / $SIZE(q);
   broadcastloop %{
@@ -1299,7 +1264,7 @@ else if($SIZE(p) >= $SIZE(m) && $SIZE(q) < $SIZE(n)) {
     %}
   %}
 }
-else if($SIZE(p) < $SIZE(m) && $SIZE(q) >= $SIZE(n)) {
+else if ($SIZE(p) < $SIZE(m) && $SIZE(q) >= $SIZE(n)) {
   PDL_LDouble kx = ((PDL_LDouble) $SIZE(m)) / $SIZE(p);
   PDL_LDouble ky = ((PDL_LDouble) $SIZE(q)) / $SIZE(n);
   broadcastloop %{
@@ -1323,8 +1288,9 @@ else if($SIZE(p) < $SIZE(m) && $SIZE(q) >= $SIZE(n)) {
     %}
   %}
 }
-else $CROAK("I am not supposed to be here, please report the bug to <chri@infis.univ.ts.it>");
-  ');
+else $CROAK("I am not supposed to be here, please report the bug");
+EOF
+);
 
 # functions to make handling 2D polynomial mappings a bit easier
 #
@@ -1752,9 +1718,8 @@ sub PDL::applywarp2d {
 
 pp_addhdr( '#include "resample.h"' . "\n" );
 
-pp_def(
-    'warp2d',
-    Doc=> <<'EOD',
+pp_def('warp2d',
+  Doc=> <<'EOD',
 =for ref
 
 Warp a 2D image given a polynomial describing the I<reverse> mapping.
@@ -1782,7 +1747,7 @@ The routine is based on the C<warping> command from
 the Eclipse data-reduction package - see http://www.eso.org/eclipse/ - and
 for further details on image resampling see
 Wolberg, G., "Digital Image Warping", 1990, IEEE Computer
-Society Press ISBN 0-8186-8944-7).
+Society Press ISBN 0-8186-8944-7.
 
 Currently the output image is the same size as the input one,
 which means data will be lost if the transformation reduces
@@ -1863,152 +1828,148 @@ C<a = 0.54>.
 C<NOVAL> gives the value used to indicate that a pixel in the
 output image does not map onto one in the input image.
 EOD
-    HandleBad => 0,
-    Pars => 'img(m,n); ldouble px(np,np); ldouble py(np,np); [o] warp(m,n); ldouble [t] poly(np); ldouble [t] kernel(ns)',
-    OtherPars => 'char *kernel_type; double noval; IV nsamples => ns',
-    GenericTypes => [ qw(F D E) ],
-        PMCode => pp_line_numbers(__LINE__, <<'EOF'),
+  HandleBad => 0,
+  Pars => 'img(m,n); ldouble px(np,np); ldouble py(np,np); [o] warp(m,n); ldouble [t] poly(np); ldouble [t] kernel(ns)',
+  OtherPars => 'char *kernel_type; double noval; IV nsamples => ns',
+  GenericTypes => [ qw(F D E) ],
+  PMCode => pp_line_numbers(__LINE__, <<'EOF'),
 # support routine
 {
-    my %warp2d = map { ($_,1) } qw( tanh sinc sinc2 lanczos hamming hann );
-    # note: convert to lower case
-    sub _check_kernel ($$) {
-	my $kernel = lc shift;
-	my $code   = shift;
-	barf "Unknown kernel $kernel sent to $code\n" .
-	    "\tmust be one of [" . join(',',keys %warp2d) . "]\n"
-		unless exists $warp2d{$kernel};
-	return $kernel;
-    }
+  my %warp2d = map { ($_,1) } qw( tanh sinc sinc2 lanczos hamming hann );
+  # note: convert to lower case
+  sub _check_kernel ($$) {
+    my $kernel = lc shift;
+    my $code   = shift;
+    barf "Unknown kernel $kernel sent to $code\n" .
+        "\tmust be one of [" . join(',',keys %warp2d) . "]\n"
+            unless exists $warp2d{$kernel};
+    return $kernel;
+  }
 }
 
 sub PDL::warp2d {
-    my $opts = PDL::Options->new( { KERNEL => "tanh", NOVAL => 0 } );
-    $opts->options( pop(@_) ) if ref($_[$#_]) eq "HASH";
-    die "Usage: warp2d( in(m,n), px(np,np); py(np,np); [o] out(m,n), {Options} )"
-	if $#_<2 || $#_>3;
-    my $img = shift;
-    my $px  = shift;
-    my $py  = shift;
-    my $out = $#_ == -1 ? PDL->null() : shift;
-    # safety checks
-    my $copt   = $opts->current();
-    my $kernel = _check_kernel( $$copt{KERNEL}, "warp2d" );
-    &PDL::_warp2d_int( $img, $px, $py, $out, $kernel, $$copt{NOVAL}, _get_kernel_size() );
-    return $out;
+  my $opts = PDL::Options->new( { KERNEL => "tanh", NOVAL => 0 } );
+  $opts->options( pop(@_) ) if ref($_[$#_]) eq "HASH";
+  die "Usage: warp2d( in(m,n), px(np,np); py(np,np); [o] out(m,n), {Options} )"
+    if $#_<2 || $#_>3;
+  my $img = shift;
+  my $px  = shift;
+  my $py  = shift;
+  my $out = $#_ == -1 ? PDL->null() : shift;
+  # safety checks
+  my $copt   = $opts->current();
+  my $kernel = _check_kernel( $$copt{KERNEL}, "warp2d" );
+  &PDL::_warp2d_int( $img, $px, $py, $out, $kernel, $$copt{NOVAL}, _get_kernel_size() );
+  return $out;
 }
 EOF
-    Code => <<'EOF',
-    PDL_Indx k, lx_3, ly_3, px, py, tabx, taby;
-    PDL_Indx da[16], db[16] ;
-    PDL_LDouble cur, neighbors[16], rsc[8], sumrs, x, y, *kernel = $P(kernel), *poly = $P(poly);
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
+PDL_Indx k, lx_3, ly_3, px, py, tabx, taby;
+PDL_Indx da[16], db[16] ;
+PDL_LDouble cur, neighbors[16], rsc[8], sumrs, x, y, *kernel = $P(kernel), *poly = $P(poly);
 
-    /* Generate interpolation kernel */
-    if (!generate_interpolation_kernel($COMP(kernel_type), $SIZE(ns), kernel))
-      $CROAK("Invalid kernel type '%s'", $COMP(kernel_type));
+/* Generate interpolation kernel */
+if (!generate_interpolation_kernel($COMP(kernel_type), $SIZE(ns), kernel))
+  $CROAK("Invalid kernel type '%s'", $COMP(kernel_type));
 
-    /* Compute sizes  */
-    lx_3 = $SIZE(m) - 3;
-    ly_3 = $SIZE(n) - 3;
+/* Compute sizes  */
+lx_3 = $SIZE(m) - 3;
+ly_3 = $SIZE(n) - 3;
 
-    /* Pre compute leaps for 16 closest neighbors positions */
-    da[0]  = -1;  db[0]  = -1;
-    da[1]  =  0;  db[1]  = -1;
-    da[2]  =  1;  db[2]  = -1;
-    da[3]  =  2;  db[3]  = -1;
+/* Pre compute leaps for 16 closest neighbors positions */
+da[0]  = -1;  db[0]  = -1;
+da[1]  =  0;  db[1]  = -1;
+da[2]  =  1;  db[2]  = -1;
+da[3]  =  2;  db[3]  = -1;
 
-    da[4]  = -1;  db[4]  =  0;
-    da[5]  =  0;  db[5]  =  0;
-    da[6]  =  1;  db[6]  =  0;
-    da[7]  =  2;  db[7]  =  0;
+da[4]  = -1;  db[4]  =  0;
+da[5]  =  0;  db[5]  =  0;
+da[6]  =  1;  db[6]  =  0;
+da[7]  =  2;  db[7]  =  0;
 
-    da[8]  = -1;  db[8]  =  1;
-    da[9]  =  0;  db[9]  =  1;
-    da[10] =  1;  db[10] =  1;
-    da[11] =  2;  db[11] =  1;
+da[8]  = -1;  db[8]  =  1;
+da[9]  =  0;  db[9]  =  1;
+da[10] =  1;  db[10] =  1;
+da[11] =  2;  db[11] =  1;
 
-    da[12] = -1;  db[12] =  2;
-    da[13] =  0;  db[13] =  2;
-    da[14] =  1;  db[14] =  2;
-    da[15] =  2;  db[15] =  2;
+da[12] = -1;  db[12] =  2;
+da[13] =  0;  db[13] =  2;
+da[14] =  1;  db[14] =  2;
+da[15] =  2;  db[15] =  2;
 
-    poly[0] = 1.0;
+poly[0] = 1.0;
 
-    /* Loop over the output image */
-    broadcastloop %{
-	loop(n) %{
+/* Loop over the output image */
+broadcastloop %{
+  loop(n) %{
+    /* fill in poly array */
+    loop (np=1) %{
+        poly[np] = (PDL_LDouble) n * poly[np-1];
+    %}
 
-	    /* fill in poly array */
-	    loop (np=1) %{
-		poly[np] = (PDL_LDouble) n * poly[np-1];
-	    %}
+    loop(m) %{
+      /* Compute the original source for this pixel   */
+      x = poly2d_compute( $SIZE(np), $P(px), m, poly );
+      y = poly2d_compute( $SIZE(np), $P(py), m, poly );
 
-	    loop(m) %{
+      /* Which is the closest integer positioned neighbor? */
+      px = (int)x ;
+      py = (int)y ;
 
-		/* Compute the original source for this pixel   */
-                x = poly2d_compute( $SIZE(np), $P(px), m, poly );
-                y = poly2d_compute( $SIZE(np), $P(py), m, poly );
+      if ((px < 1) || (px > lx_3) || (py < 1) || (py > ly_3))
+          $warp() = ($GENERIC()) $COMP(noval);
+      else {
 
-		/* Which is the closest integer positioned neighbor? */
-		px = (int)x ;
-		py = (int)y ;
+        /* Now feed the positions for the closest 16 neighbors  */
+        for (k=0 ; k<16 ; k++) {
+          neighbors[k] = (PDL_LDouble) $img( m => px+da[k], n => py+db[k] );
+        }
 
-		if ((px < 1) || (px > lx_3) || (py < 1) || (py > ly_3))
-		    $warp() = ($GENERIC()) $COMP(noval);
-		else {
+        /* Which tabulated value index shall we use?    */
+        tabx = (x - (PDL_LDouble)px) * (PDL_LDouble)(TABSPERPIX) ;
+        taby = (y - (PDL_LDouble)py) * (PDL_LDouble)(TABSPERPIX) ;
 
-		    /* Now feed the positions for the closest 16 neighbors  */
-		    for (k=0 ; k<16 ; k++) {
-			neighbors[k] = (PDL_LDouble) $img( m => px+da[k], n => py+db[k] );
-		    }
+        /* Compute resampling coefficients  */
+        /* rsc[0..3] in x, rsc[4..7] in y   */
 
-		    /* Which tabulated value index shall we use?    */
-		    tabx = (x - (PDL_LDouble)px) * (PDL_LDouble)(TABSPERPIX) ;
-		    taby = (y - (PDL_LDouble)py) * (PDL_LDouble)(TABSPERPIX) ;
+        rsc[0] = kernel[TABSPERPIX + tabx] ;
+        rsc[1] = kernel[tabx] ;
+        rsc[2] = kernel[TABSPERPIX - tabx] ;
+        rsc[3] = kernel[2 * TABSPERPIX - tabx] ;
+        rsc[4] = kernel[TABSPERPIX + taby] ;
+        rsc[5] = kernel[taby] ;
+        rsc[6] = kernel[TABSPERPIX - taby] ;
+        rsc[7] = kernel[2 * TABSPERPIX - taby] ;
 
-		    /* Compute resampling coefficients  */
-		    /* rsc[0..3] in x, rsc[4..7] in y   */
+        sumrs = (rsc[0]+rsc[1]+rsc[2]+rsc[3]) *
+          (rsc[4]+rsc[5]+rsc[6]+rsc[7]) ;
 
-		    rsc[0] = kernel[TABSPERPIX + tabx] ;
-		    rsc[1] = kernel[tabx] ;
-		    rsc[2] = kernel[TABSPERPIX - tabx] ;
-		    rsc[3] = kernel[2 * TABSPERPIX - tabx] ;
-		    rsc[4] = kernel[TABSPERPIX + taby] ;
-		    rsc[5] = kernel[taby] ;
-		    rsc[6] = kernel[TABSPERPIX - taby] ;
-		    rsc[7] = kernel[2 * TABSPERPIX - taby] ;
+        /* Compute interpolated pixel now   */
+        cur =   rsc[4] * (  rsc[0]*neighbors[0] +
+                            rsc[1]*neighbors[1] +
+                            rsc[2]*neighbors[2] +
+                            rsc[3]*neighbors[3] ) +
+                rsc[5] * (  rsc[0]*neighbors[4] +
+                            rsc[1]*neighbors[5] +
+                            rsc[2]*neighbors[6] +
+                            rsc[3]*neighbors[7] ) +
+                rsc[6] * (  rsc[0]*neighbors[8] +
+                            rsc[1]*neighbors[9] +
+                            rsc[2]*neighbors[10] +
+                            rsc[3]*neighbors[11] ) +
+                rsc[7] * (  rsc[0]*neighbors[12] +
+                            rsc[1]*neighbors[13] +
+                            rsc[2]*neighbors[14] +
+                            rsc[3]*neighbors[15] ) ;
 
-		    sumrs = (rsc[0]+rsc[1]+rsc[2]+rsc[3]) *
-			(rsc[4]+rsc[5]+rsc[6]+rsc[7]) ;
-
-		    /* Compute interpolated pixel now   */
-		    cur =   rsc[4] * (  rsc[0]*neighbors[0] +
-					rsc[1]*neighbors[1] +
-					rsc[2]*neighbors[2] +
-					rsc[3]*neighbors[3] ) +
-			    rsc[5] * (  rsc[0]*neighbors[4] +
-					rsc[1]*neighbors[5] +
-					rsc[2]*neighbors[6] +
-					rsc[3]*neighbors[7] ) +
-			    rsc[6] * (  rsc[0]*neighbors[8] +
-					rsc[1]*neighbors[9] +
-					rsc[2]*neighbors[10] +
-					rsc[3]*neighbors[11] ) +
-			    rsc[7] * (  rsc[0]*neighbors[12] +
-					rsc[1]*neighbors[13] +
-					rsc[2]*neighbors[14] +
-					rsc[3]*neighbors[15] ) ;
-
-		    /* Copy the value to the output image */
-		    $warp() = ($GENERIC()) (cur/sumrs);
-
-		} /* if: edge or interior */
-
-	    %}   /* loop(m) */
-	 %}   /* loop(n) */
-    %}        /* broadcastloop */
+        /* Copy the value to the output image */
+        $warp() = ($GENERIC()) (cur/sumrs);
+      } /* if: edge or interior */
+    %}   /* loop(m) */
+  %}   /* loop(n) */
+%}        /* broadcastloop */
 EOF
-    ); # pp_def: warp2d
+); # pp_def: warp2d
 
 pp_addxs( '
 
@@ -2023,7 +1984,7 @@ _get_kernel_size()
 ');
 
 pp_def( 'warp2d_kernel',
-    Doc => <<'EOF',
+  Doc => <<'EOF',
 =for ref
 
 Return the specified kernel, as used by L</warp2d>
@@ -2039,30 +2000,30 @@ of L</warp2d>.
 
   line warp2d_kernel( "hamming" );
 EOF
-    HandleBad => 0,
-    PMCode => pp_line_numbers(__LINE__, <<'EOF'),
+  HandleBad => 0,
+  PMCode => pp_line_numbers(__LINE__, <<'EOF'),
 sub PDL::warp2d_kernel ($) {
-    my $kernel = _check_kernel( shift, "warp2d_kernel" );
-    &PDL::_warp2d_kernel_int( my $x=PDL->null, my $k=PDL->null, $kernel, _get_kernel_size() );
-    return ( $x, $k );
+  my $kernel = _check_kernel( shift, "warp2d_kernel" );
+  &PDL::_warp2d_kernel_int( my $x=PDL->null, my $k=PDL->null, $kernel, _get_kernel_size() );
+  ( $x, $k );
 }
 EOF
-     Pars => '[o] x(n); [o] k(n); ldouble [t] kernel(n)',
-     OtherPars => 'char *name; PDL_Indx nsize => n',
-     GenericTypes => [ qw(F D E) ],
-     Code => <<'EOF',
-    PDL_LDouble     *kernel = $P(kernel);
-    if (!generate_interpolation_kernel($COMP(name), $SIZE(n), kernel))
-      $CROAK("Invalid kernel type '%s'", $COMP(name));
-    /* fill in ndarrays */
-    PDL_LDouble xx = 0.0;
-    broadcastloop %{
-	loop (n) %{
-	    $x() = xx;
-	    $k() = kernel[n];
-	    xx += 1.0 / (double) TABSPERPIX;
-	%}
-    %}
+  Pars => '[o] x(n); [o] k(n); ldouble [t] kernel(n)',
+  OtherPars => 'char *name; PDL_Indx nsize => n',
+  GenericTypes => [ qw(F D E) ],
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
+PDL_LDouble     *kernel = $P(kernel);
+if (!generate_interpolation_kernel($COMP(name), $SIZE(n), kernel))
+  $CROAK("Invalid kernel type '%s'", $COMP(name));
+/* fill in ndarrays */
+PDL_LDouble xx = 0.0;
+broadcastloop %{
+  loop (n) %{
+    $x() = xx;
+    $k() = kernel[n];
+    xx += 1.0 / (double) TABSPERPIX;
+  %}
+%}
 EOF
 );
 
