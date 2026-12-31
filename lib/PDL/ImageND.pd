@@ -731,7 +731,7 @@ pp_def('contour_segments',
   Pars => 'c(); data(m,n); points(d,m,n);
     [o] segs(d,q=CALC(($SIZE(m)-1)*($SIZE(n)-1)*4)); indx [o] cnt();',
   GenericTypes => ['F'],
-  Code => <<'EOF',
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
 #define PDL_DCALC(vname,c,x1,y1,x2,y2) \
   $GENERIC(points) vname = (c-$data(m=>x1,n=>y1))/($data(m=>x2,n=>y2)-$data(m=>x1,n=>y1))
 #define PDL_PCALC(dname,d,x1,y1,x2,y2) \
@@ -800,7 +800,7 @@ pp_def('contour_polylines',
     indx [o] pathendindex(q=CALC(($SIZE(m)-1)*($SIZE(n)-1)*5)); [o] paths(d,q);
     byte [t] seenmap(m,n)',
   GenericTypes => ['F'],
-  Code => <<'EOF',
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
 #define PDL_DCALC(vname,c,x1,y1,x2,y2) \
   $GENERIC(points) vname = (c-$data(m=>x1,n=>y1))/($data(m=>x2,n=>y2)-$data(m=>x1,n=>y1))
 #define PDL_PCALC(dname,d,x1,y1,x2,y2) \
