@@ -1969,7 +1969,9 @@ EOF
    PDL::PP::Rule->new("NewXSExtractTransPDLs", [qw(SignatureObj StructName MakeComp?)], sub {
       my($sig,$trans,$makecomp) = @_;
       !$makecomp ? '' : join '',
-        map "  $_->[2] = $trans->pdls[$_->[0]];\n",
+        map PDL::PP::pp_line_numbers(__LINE__, <<EOF),
+  $_->[2] = $trans->pdls[$_->[0]];
+EOF
         grep !$_->[1], $sig->names_sorted_tuples;
    }),
 

@@ -96,8 +96,9 @@ EOF
 EOF
           } else { confess("Invalid decl @$_") }
   }
-  $code .= "$prev$deref1 = $deref0;$close";
-  $code;
+  $code . $prev . PDL::PP::pp_line_numbers(__LINE__, <<EOF) . $close;
+$deref1 = $deref0;
+EOF
 }
 
 sub get_free {
