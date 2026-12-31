@@ -185,16 +185,16 @@ my (@besbifuncs) = qw(jn yn); # "
 # Need igamma, ibeta, and a fall-back implementation of the above
 
 sub code_ufunc {
-<<EOF
+  pp_line_numbers(__LINE__, <<EOF),
 PDL_IF_BAD(if ( \$ISBAD(a()) ) { \$SETBAD(b()); } else,)
   \$b() = $_[0](\$a());
 EOF
 }
 
 sub code_bifunc {
-    my $name = $_[0];
-    my $x = $_[1] || 'a'; my $y = $_[2] || 'b'; my $c = $_[3] || 'c';
-<<EOF
+  my $name = $_[0];
+  my $x = $_[1] || 'a'; my $y = $_[2] || 'b'; my $c = $_[3] || 'c';
+  pp_line_numbers(__LINE__, <<EOF),
 PDL_IF_BAD(if ( \$ISBAD($x()) || \$ISBAD($y()) ) { \$SETBAD($c()); } else,)
   \$$c() = $name(\$$x(),\$$y());
 EOF
@@ -286,38 +286,37 @@ foreach my $func (@besbifuncs) {
 }
 
 if ($^O !~ /win32/i) {
-    pp_def("lgamma",
-	   HandleBad => 1,
-	   Pars => 'a(); [o]b(); int[o]s()',
-	   Doc => $doco{"lgamma"},
-	   Code => '
-	    extern int signgam;
-	    PDL_IF_BAD(if ( $ISBAD(a()) ) { $SETBAD(b()); $SETBAD(s()); } else,) {
-	      $b() = lgamma($a());
-	      $s() = signgam;
-	    }
-	   ',     # what happens to signgam if $a() is bad?
-	   );
+  pp_def("lgamma",
+    HandleBad => 1,
+    Pars => 'a(); [o]b(); int[o]s()',
+    Doc => $doco{"lgamma"},
+    CHeader => 'extern int signgam;',
+    Code => pp_line_numbers(__LINE__, <<'EOF'),
+PDL_IF_BAD(if ( $ISBAD(a()) ) { $SETBAD(b()); $SETBAD(s()); } else,) {
+  $b() = lgamma($a());
+  $s() = signgam;
+}
+EOF
+  );
 } # if: os !~ win32
-
 elsif ($Config{cc} =~ /\bgcc/i) {
-    pp_def("lgamma",
-	   HandleBad => 1,
-	   Pars => 'a(); [o]b(); int[o]s()',
-	   Doc => $doco{"lgamma"},
-	   Code => '
-	    PDL_IF_BAD(if ( $ISBAD(a()) ) { $SETBAD(b()); $SETBAD(s()); } else,) {
-	    $b() = lgamma($a());
-	    $s() = tgamma($a()) < 0 ? -1 : 1;
-	    }
-	    ',     # what happens to signgam if $a() is bad?
-	   );
+  pp_def("lgamma",
+    HandleBad => 1,
+    Pars => 'a(); [o]b(); int[o]s()',
+    Doc => $doco{"lgamma"},
+    Code => pp_line_numbers(__LINE__, <<'EOF'),
+PDL_IF_BAD(if ( $ISBAD(a()) ) { $SETBAD(b()); $SETBAD(s()); } else,) {
+  $b() = lgamma($a());
+  $s() = tgamma($a()) < 0 ? -1 : 1;
+}
+EOF
+  );
 } # elsif: cc =~ /\bgcc/i
 
 pp_def('isfinite',
   Pars => 'a(); int [o]mask();',
   HandleBad => 1,
-  Code => <<'EOF',
+  Code => pp_line_numbers(__LINE__, <<'EOF'),
 broadcastloop %{
   $mask() = isfinite((double) $a()) != 0 PDL_IF_BAD(&& $ISGOOD($a()),);
 %}
@@ -325,40 +324,41 @@ $PDLSTATESETGOOD(mask);
 EOF
   Doc =>
 'Sets C<$mask> true if C<$a> is not a C<NaN> or C<inf> (either positive or negative).',
-  BadDoc =>
-'Bad values are treated as C<NaN> or C<inf>.',
+  BadDoc => 'Bad values are treated as C<NaN> or C<inf>.',
 );
 
 # Extra functions from cephes
 pp_def("erfi",
-       HandleBad => 1,
-       NoBadifNaN => 1,
-       GenericTypes => $F,
-       Pars => 'a(); [o]b()',
-       Inplace => 1,
-       Doc => "erfi",
-       Code =>
-       'extern double SQRTH;
-        PDL_IF_BAD(if ( $ISBAD(a()) ) { $SETBAD(b()); }
-        else,) { $b() = SQRTH*ndtri((1+(double)$a())/2); }',
-       );
+  HandleBad => 1,
+  NoBadifNaN => 1,
+  GenericTypes => $F,
+  Pars => 'a(); [o]b()',
+  Inplace => 1,
+  Doc => "erfi",
+  CHeader => 'extern double SQRTH;',
+  Code => pp_line_numbers(__LINE__, <<'EOF'),
+PDL_IF_BAD(if ( $ISBAD(a()) ) { $SETBAD(b()); }
+else,) { $b() = SQRTH*ndtri((1+(double)$a())/2); }
+EOF
+);
 
 pp_def("ndtri",
-       HandleBad => 1,
-       NoBadifNaN => 1,
-       GenericTypes => $F,
-       Pars => 'a(); [o]b()',
-       Inplace => 1,
-       Doc => "ndtri",
-       Code =>
-       'PDL_IF_BAD(if ( $ISBAD(a()) ) { $SETBAD(b()); }
-	else,) { $b() = ndtri((double)$a()); }',
-       );
+  HandleBad => 1,
+  NoBadifNaN => 1,
+  GenericTypes => $F,
+  Pars => 'a(); [o]b()',
+  Inplace => 1,
+  Doc => "ndtri",
+  Code => pp_line_numbers(__LINE__, <<'EOF'),
+PDL_IF_BAD(if ( $ISBAD(a()) ) { $SETBAD(b()); }
+else,) { $b() = ndtri((double)$a()); }
+EOF
+);
 
 pp_def("polyroots",
       Pars => 'cr(n); ci(n); [o]rr(m=CALC($SIZE(n)-1)); [o]ri(m);',
       GenericTypes => ['D'],
-      Code => <<'EOF',
+      Code => pp_line_numbers(__LINE__, <<'EOF'),
   char *fail = cpoly($P(cr), $P(ci), $SIZE(m), $P(rr), $P(ri));
   if (fail)
      $CROAK("cpoly: %s", fail);
@@ -403,7 +403,7 @@ As of 2.086, works with native-complex data.
 pp_def("polyfromroots",
       Pars => 'r(m); [o]c(n=CALC($SIZE(m)+1));',
       GenericTypes => ['CD'],
-      Code => <<'EOF',
+      Code => pp_line_numbers(__LINE__, <<'EOF'),
 $c(n=>0) = 1.0;
 loop(m) %{ $c(n=>m+1) = 0.0; %}
 PDL_Indx k;
@@ -456,7 +456,7 @@ using an FFT would allow O(n*log(n)^2).
 pp_def("polyval",
       Pars => 'c(n); x(); [o]y();',
       GenericTypes => ['CD'],
-      Code => <<'EOF',
+      Code => pp_line_numbers(__LINE__, <<'EOF'),
 $GENERIC(y) vc = $c(n=>0), sc = $x();
 loop(n=1) %{ vc = vc*sc + $c(); %}
 $y() = vc;
