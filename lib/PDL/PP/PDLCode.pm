@@ -86,7 +86,7 @@ sub new {
       # enclose everything into it.
       if(!$broadcastloops && !$dont_add_brcloop) {
           print "Adding broadcastloop...\n" if $::PP_VERBOSE;
-          $coderef = $coderef->enter(('PDL::PP::'.($backcode ? 'BackCode' : '').'BroadcastLoop')->new);
+          $coderef = $coderef->enter(('PDL::PP::'.($backcode ? 'BackCode' : '').'BroadcastLoop')->new(1));
       }
       # Enclose it all in a generic switch.
       my $if_gentype = ($code.($badcode//'')) =~ /PDL_IF_GENTYPE_/;
@@ -589,13 +589,22 @@ package # hide from PAUSE/MetaCPAN
 use Carp;
 our @ISA = "PDL::PP::Block";
 
+sub new { my ($type, $want_linenumber) = @_;
+  bless [$want_linenumber],$type;
+}
+sub myoffs { 1 }
+
 sub myprelude {
   my($this,$parent,$context,$backcode) = @_;
-  PDL::PP::pp_line_numbers(__LINE__-1, $parent->broadcastloop_macroname($backcode, 'START'));
+  my $name = $parent->broadcastloop_macroname($backcode, 'START');
+  return $name if !$this->[0];
+  PDL::PP::pp_line_numbers(__LINE__-1, $name);
 }
 
 sub mypostlude {my($this,$parent,$context,$backcode) = @_;
-  PDL::PP::pp_line_numbers(__LINE__-1, $parent->broadcastloop_macroname($backcode, 'END'));
+  my $name = $parent->broadcastloop_macroname($backcode, 'END');
+  return $name if !$this->[0];
+  PDL::PP::pp_line_numbers(__LINE__-1, $name);
 }
 
 # Simple subclass of BroadcastLoop to implement writeback code
