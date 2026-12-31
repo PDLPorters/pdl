@@ -63,11 +63,11 @@ sub defswap {
     "bswap$bytes",
     Pars => '[io] x()',
     HandleBad => 1,
-    RedoDimsCode => <<EOF,
+    RedoDimsCode => pp_line_numbers(__LINE__,<<EOF),
 if (sizeof(\$GENERIC(x)) < $bytes)
   \$CROAK("Tried to bswap size $bytes but data type only %zd bytes", sizeof(\$GENERIC(x)));
 EOF
-    Code => <<EOF,
+    Code => pp_line_numbers(__LINE__,<<EOF),
 int i;
 int n = sizeof(\$x()) / $bytes;
 $sized_type *aa = (void *) &\$x();
@@ -1201,10 +1201,10 @@ sub rcube {
 EOPM
 
 pp_def('rasc',
-       Pars => '[o] nums(n); int [o] ierr(n)',
-       OtherPars => 'PerlIO *fp; IV num => n',
-       PMFunc => '',
-       PMCode => pp_line_numbers(__LINE__,<<'EOF'),
+  Pars => '[o] nums(n); int [o] ierr(n)',
+  OtherPars => 'PerlIO *fp; IV num => n',
+  PMFunc => '',
+  PMCode => pp_line_numbers(__LINE__,<<'EOF'),
 sub rasc {PDL->rasc(@_)}
 sub PDL::rasc {
   my ($pdl, $file, $num) = @_;
@@ -1223,13 +1223,13 @@ sub PDL::rasc {
   return all $ierr > 0;
 }
 EOF
-       GenericTypes => ['F','D'],
-       CHeader => <<'EOH', ###### Read ASCII Function ##########
+  GenericTypes => ['F','D'],
+  CHeader => <<'EOH', ###### Read ASCII Function ##########
 #define SWALLOWLINE(fp) while ((s = PerlIO_getc(fp)) != '\n' && s != EOF)
 #define TRAILING_WHITESPACE_CHECK(s, label) \
-   if (s!=' ' && s!='\t' && s!='\r' && s!='\n' && s!=',') { nread = -1; goto label; }
+  if (s!=' ' && s!='\t' && s!='\r' && s!='\n' && s!=',') { nread = -1; goto label; }
 EOH
-       Code => <<'EOF',
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
 int ns, i, j;
 ns = $SIZE(n);
 broadcastloop %{
@@ -1303,7 +1303,7 @@ endread_$GENERIC(nums):
       $ierr(n=>j) = $ierr(n=>i); /* inherit error flags */
 %}
 EOF
-        Doc => <<'EOF',
+  Doc => <<'EOF',
 =for ref
 
   Simple function to slurp in ASCII numbers quite quickly,
