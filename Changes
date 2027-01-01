@@ -25,6 +25,7 @@
 - IO::FastRaw::mapfraw now refuses to map too-small - thanks @wlmb for report on mailing list
 - many documentation improvements (#585 #571 #584 #583 #580 #565 #433 #393) - thanks @goosh-gh and @cjac
 - many test coverage improvements (#570 #569 #568 #567 #566) - thanks @cjac
+- PP key Synonyms now also exports the names, so e.g. avgover($x) works again (#587) - thanks @goosh-gh
 
 2.106 2026-08-19
 - mkgen can now extract .pod.PL, PDL::Index is now created from such
