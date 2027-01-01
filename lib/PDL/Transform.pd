@@ -2072,12 +2072,15 @@ sub compose {
       $me->{name} .= " o ".$f->{name};
     }
   }
-  # Validate dimensional compatibility of adjacent transforms in composition
+  # Validate dimensional compatibility of adjacent transforms: a non-square
+  # inner transform changes vector dimensionality to its odim, so it cannot
+  # feed an outer transform whose idim exceeds that odim. (Square transforms
+  # pass higher dims through unchanged, as used by PDL::Graphics::TriD.)
   for my $i (0 .. $#clist - 1) {
     my ($outer, $inner) = @clist[$i, $i + 1];
-    my ($odim, $idim) = ($inner->{odim} || 0, $outer->{idim} || 0);
-    barf("PDL::Transform::compose: incompatible dimensions (inner odim=$odim, outer idim=$idim)")
-      if $odim && $idim && $odim != $idim;
+    barf("PDL::Transform::compose: incompatible dimensions (inner odim=$inner->{odim}, outer idim=$outer->{idim})")
+      if $inner->{idim} && $inner->{odim} && $inner->{idim} != $inner->{odim}
+         && $outer->{idim} && $inner->{odim} < $outer->{idim};
   }
   # Stack-based adjacent-pair fusion: allow compatible transforms in the
   # composition list (in mathematical order: $outer o $inner, where $inner
@@ -2771,8 +2774,7 @@ sub new {
   # The meat -- just shift, matrix-multiply, and shift again.
   $me->{func} = sub {
     my ($in,$opt) = @_;
-    my $idim = $opt->{idim};
-    my $odim = $opt->{odim};
+    my ($idim, $odim) = @$opt{qw(idim odim)};
     my $d = $idim - 1;
     barf("Linear transform: transform is $idim-D; data is ".$in->dim(0))
         if $in->dim(0) < $idim;
@@ -2780,12 +2782,10 @@ sub new {
         if $idim != $odim && $in->is_inplace;
     my $x = $in->slice("0:$d")->copy + $opt->{pre};
     my $y = $x x $opt->{matrix} + $opt->{post};
-    if ($idim == $odim) {
-      my $out = $in->new_or_inplace;
-      $out->slice("0:$d") .= $y;
-      return $out;
-    }
-    return $y->sever;
+    return $y->sever if $idim != $odim;
+    my $out = $in->new_or_inplace;
+    $out->slice("0:$d") .= $y;
+    return $out;
   };
 
   $me->{inv} = (defined $me->{params}{inverse}) ? sub {

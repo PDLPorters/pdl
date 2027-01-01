@@ -420,10 +420,21 @@ my $pts_ip = $pts->copy;
 $fused->apply($pts_ip->inplace);
 is_pdl $pts_ip, $t2->apply($t1->apply($pts)), 'square fused t_linear works inplace';
 
-# Dimensionally incompatible pairs throw at composition time
+# Dimensionally incompatible non-square pair throws at composition time
 throws_ok { t_compose($t_in, $t_in) } qr/incompatible dimensions/i, 'composing incompatible non-square t_linear pair (3D->2D o 3D->2D) throws';
+
+# Square transforms with different dims (e.g. 2D o 3D, or 3D Linear o 2D Cartography as in PDL::Graphics::TriD)
+# pass higher dims through unchanged: they compose cleanly without fusing
 my $t3d = t_linear({ scale => [2, 3, 4], pre => [1, -1, 2], post => [0.5, 1.5, -0.5] });
-throws_ok { t_compose($t2, $t3d) } qr/incompatible dimensions/i, 'composing incompatible square t_linear pair (2D o 3D) throws';
+my $incompat = t_compose($t2, $t3d);
+isa_ok $incompat, 'PDL::Transform::Composition', 'different-dim square t_linear pair (2D o 3D) composes without fusing';
+is scalar(@{$incompat->{params}{clist}}), 2, '2D o 3D keeps both transforms in clist';
+is_pdl $incompat->apply($pts3), $t2->apply($t3d->apply($pts3)), '2D o 3D applies cleanly on 3D vectors';
+
+my $trid_like = t_linear(dims => 3, scale => [2, 3, 4]) x t_sinusoidal();
+isa_ok $trid_like, 'PDL::Transform::Composition', '3D Linear o 2D Cartography (PDL::Graphics::TriD pattern) composes';
+my $pts_cart = pdl([10, 20, 5], [-15, 30, -2]);
+is_pdl $trid_like->apply($pts_cart), t_linear(dims => 3, scale => [2, 3, 4])->apply(t_sinusoidal()->apply($pts_cart)), '3D Linear o 2D Cartography applies cleanly on 3D points';
 
 # 3-way linear composition collapses to a single Linear
 my $t3 = t_linear(scale => [0.5, 4], post => [1, 1]);
