@@ -45,7 +45,7 @@ PDL auto-vectorizes dimensions via its broadcasting engine based on the function
 ## Routine Verification Commands & Testing
 * **Interactive Exploration Shell:** Launch the baseline interactive environment via `perldl`. To run the advanced, modern interactive shell utility `pdl2`, ensure you install [PDL::Perldl2](https://metacpan.org/pod/PDL::Perldl2) explicitly first.
 * Execute test scripts with PDL headers active: `perl -MPDL path/to/script.pl`
-* Run full project test suites via the standard harness: `prove -lv t/`
+* Build first, then run the full test suite with `make test`, or a single file with `prove -bv t/core.t` (`prove -l` cannot load the compiled parts).
 
 ### Test Suite Standards
 Always use [Test::More](https://metacpan.org/pod/Test::More) coupled with [Test::PDL](https://metacpan.org/pod/Test::PDL) for verifying array computations.
