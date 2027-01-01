@@ -2578,6 +2578,12 @@ The transformation matrix.  It does not even have to be square, if you want
 to change the dimensionality of your input.  If it is invertible (note:
 must be square for that), then you automagically get an inverse transform too.
 
+Because idiomatic PDL vectors are row vectors (coordinates along dim 0),
+the forward transform computes C<$x x $matrix> (commuted relative to
+column-vector notation).  Consequently, C<$matrix> has shape C<(odim, idim)>:
+C<< $matrix->dim(1) >> is C<idim> (contracted with C<< $x->dim(0) >>) and
+C<< $matrix->dim(0) >> is C<odim>.
+
 =item pre, preoffset, offset, Offset
 
 The vector to be added to the data before they get multiplied by the matrix
