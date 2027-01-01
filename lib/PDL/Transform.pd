@@ -2072,6 +2072,13 @@ sub compose {
       $me->{name} .= " o ".$f->{name};
     }
   }
+  # Validate dimensional compatibility of adjacent transforms in composition
+  for my $i (0 .. $#clist - 1) {
+    my ($outer, $inner) = @clist[$i, $i + 1];
+    my ($odim, $idim) = ($inner->{odim} || 0, $outer->{idim} || 0);
+    barf("PDL::Transform::compose: incompatible dimensions (inner odim=$odim, outer idim=$idim)")
+      if $odim && $idim && $odim != $idim;
+  }
   # Stack-based adjacent-pair fusion: allow compatible transforms in the
   # composition list (in mathematical order: $outer o $inner, where $inner
   # is applied first and $outer second) to fuse via $outer->try_fuse($inner).
@@ -2769,6 +2776,8 @@ sub new {
     my $d = $idim - 1;
     barf("Linear transform: transform is $idim-D; data is ".$in->dim(0))
         if $in->dim(0) < $idim;
+    barf("Linear transform: cannot apply non-square ($idim-D -> $odim-D) transform inplace")
+        if $idim != $odim && $in->is_inplace;
     my $x = $in->slice("0:$d")->copy + $opt->{pre};
     my $y = $x x $opt->{matrix} + $opt->{post};
     if ($idim == $odim) {

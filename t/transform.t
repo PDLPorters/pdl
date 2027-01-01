@@ -415,18 +415,15 @@ is $rect_fused->{idim}, 3, 'fused non-square t_linear has inner idim';
 is $rect_fused->{odim}, 4, 'fused non-square t_linear has outer odim';
 my $pts3 = pdl([1, 2, 3], [-2, 0.5, 4]);
 is_pdl $rect_fused->apply($pts3), $t_out->apply($t_in->apply($pts3)), 'fused non-square t_linear with pre/post matches sequential apply';
+throws_ok { $t_in->apply($pts3->copy->inplace) } qr/inplace/i, 'non-square t_linear throws when applied inplace';
+my $pts_ip = $pts->copy;
+$fused->apply($pts_ip->inplace);
+is_pdl $pts_ip, $t2->apply($t1->apply($pts)), 'square fused t_linear works inplace';
 
-# Dimensionally incompatible pair (inner odim=2 != outer idim=3) must not fuse and throws on apply
-my $incompat_rect = t_compose($t_in, $t_in);
-isa_ok $incompat_rect, 'PDL::Transform::Composition', 'matmul-incompatible non-square t_linear pair does not fuse';
-is scalar(@{$incompat_rect->{params}{clist}}), 2, 'incompatible non-square pair keeps both transforms in clist';
-throws_ok { $incompat_rect->apply($pts3) } qr/3-D; data is 2/, 'applying incompatible non-square composition throws';
-
-# Dimensionally incompatible square pair (2D o 3D) must not fuse
+# Dimensionally incompatible pairs throw at composition time
+throws_ok { t_compose($t_in, $t_in) } qr/incompatible dimensions/i, 'composing incompatible non-square t_linear pair (3D->2D o 3D->2D) throws';
 my $t3d = t_linear({ scale => [2, 3, 4], pre => [1, -1, 2], post => [0.5, 1.5, -0.5] });
-my $incompat = t_compose($t2, $t3d);
-isa_ok $incompat, 'PDL::Transform::Composition', 'matmul-incompatible t_linear pair (2D o 3D) does not fuse';
-is scalar(@{$incompat->{params}{clist}}), 2, 'incompatible pair keeps both transforms in clist';
+throws_ok { t_compose($t2, $t3d) } qr/incompatible dimensions/i, 'composing incompatible square t_linear pair (2D o 3D) throws';
 
 # 3-way linear composition collapses to a single Linear
 my $t3 = t_linear(scale => [0.5, 4], post => [1, 1]);
