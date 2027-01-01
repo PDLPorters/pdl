@@ -2444,7 +2444,13 @@ accept. The meaning of each type is:
  H - long double complex
 
 This is very useful (and important!) when interfacing an external library.
-Default: the output of L<PDL::Types/ppdefs_all>, i.e. all real types.
+Default: the output of L<PDL::Types/ppdefs>, i.e. all real types. With the
+default, complex input is converted to a real type, and its imaginary part is
+lost without a warning. To accept complex types as well, use
+L<PDL::Types/ppdefs_all>:
+
+ use PDL::Types qw(ppdefs_all);
+ pp_def('foo', GenericTypes => [ppdefs_all()], ...);
 
 You may also use the longer "identifiers" for these types, e.g. C<US>
 instead of C<U>.
