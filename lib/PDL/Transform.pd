@@ -2050,29 +2050,56 @@ sub compose {
   my($me) = PDL::Transform->new;
   # No inputs case: return the identity function
   return $me if !@funcs;
-  $me->{name} = "";
   my @clist;
   for my $f (@funcs) {
-    $me->{idim} = $f->{idim} if $f->{idim} > $me->{idim};
-    $me->{odim} = $f->{odim} if $f->{odim} > $me->{odim};
     if (UNIVERSAL::isa($f,"PDL::Transform::Composition")) {
       if ($f->{is_inverse}) {
-        for (reverse(@{$f->{params}->{clist}})) {
-          push(@clist,$_->inverse);
-          $me->{name} .= " o inverse ( ".$_->{name}." )";
-        }
+        push @clist, map $_->inverse, reverse @{$f->{params}{clist}};
       } else {
-        for (@{$f->{params}->{clist}}) {
-          push(@clist,$_);
-          $me->{name} .= " o ".$_->{name};
-        }
+        push @clist, @{$f->{params}{clist}};
       }
     } else {  # Not a composition -- just push the transform onto the list.
-      push(@clist,$f);
-      $me->{name} .= " o ".$f->{name};
+      push @clist, $f;
     }
   }
-  $me->{name}=~ s/^ o //; # Get rid of leading composition mark
+  # Validate dimensional metadata and compatibility of adjacent transforms:
+  # idim/odim must be defined (0 means N-D / as many as needed, e.g. t_identity).
+  # A non-square inner transform changes vector dimensionality to its odim, so it
+  # cannot feed an outer transform whose idim exceeds that odim (square transforms
+  # pass higher dims through unchanged, as used by PDL::Graphics::TriD).
+  for my $f (@clist) {
+    barf("PDL::Transform::compose: transform '$f->{name}' has undefined idim/odim")
+      if !defined($f->{idim}) || !defined($f->{odim});
+  }
+  for my $i (0 .. $#clist - 1) {
+    my ($outer, $inner) = @clist[$i, $i + 1];
+    barf("PDL::Transform::compose: incompatible dimensions (inner odim=$inner->{odim}, outer idim=$outer->{idim})")
+      if $inner->{idim} && $inner->{odim} && $inner->{idim} != $inner->{odim}
+         && $outer->{idim} && $inner->{odim} < $outer->{idim};
+  }
+  # Stack-based adjacent-pair fusion: allow compatible transforms in the
+  # composition list (in mathematical order: $outer o $inner, where $inner
+  # is applied first and $outer second) to fuse via $outer->try_fuse($inner).
+  if (@clist > 1) {
+    my @fused;
+    for my $next (@clist) {
+      push @fused, $next;
+      while (@fused >= 2) {
+        my ($outer, $inner) = @fused[-2, -1];
+        last unless $outer->can('try_fuse') and defined(my $merged = $outer->try_fuse($inner));
+        splice @fused, -2, 2, $merged;
+      }
+    }
+    @clist = @fused;
+  }
+  return $clist[0] if @clist == 1;
+  $me->{idim} = 0;
+  $me->{odim} = 0;
+  for my $f (@clist) {
+    $me->{idim} = $f->{idim} if $f->{idim} > $me->{idim};
+    $me->{odim} = $f->{odim} if $f->{odim} > $me->{odim};
+  }
+  $me->{name} = join(' o ', map { $_->{name} } @clist);
   $me->{otype} = $funcs[0]->{otype};
   $me->{ounit} = $funcs[0]->{ounit};
   $me->{itype} = $funcs[-1]->{itype};
@@ -2544,6 +2571,12 @@ The transformation matrix.  It does not even have to be square, if you want
 to change the dimensionality of your input.  If it is invertible (note:
 must be square for that), then you automagically get an inverse transform too.
 
+Because idiomatic PDL vectors are row vectors (coordinates along dim 0),
+the forward transform computes C<$x x $matrix> (commuted relative to
+column-vector notation).  Consequently, C<$matrix> has shape C<(odim, idim)>:
+C<< $matrix->dim(1) >> is C<idim> (contracted with C<< $x->dim(0) >>) and
+C<< $matrix->dim(0) >> is C<odim>.
+
 =item pre, preoffset, offset, Offset
 
 The vector to be added to the data before they get multiplied by the matrix
@@ -2638,8 +2671,8 @@ sub new {
   my $rot = $me->{params}{rot};
   if (defined($me->{params}{matrix})) {
     my $mat = $me->{params}{matrix} = $me->{params}{matrix}->slice(":,:");
-    $me->{idim} = $mat->dim(0);
-    $me->{odim} = $mat->dim(1);
+    $me->{idim} = $mat->dim(1);
+    $me->{odim} = $mat->dim(0);
 
   } else {
     if (defined($me->{params}->{rot}) &&
@@ -2720,9 +2753,9 @@ sub new {
   $me->{params}{matrix}->diagonal(0,1) *= $scale
     if defined($scale);
 
-  # Check for an inverse and apply it if possible
+  # Check for an inverse and apply it if possible (only square matrices are invertible)
   my($o2);
-  if ($me->{params}{matrix}->det($o2 = {lu=>undef})) {
+  if ($me->{idim} == $me->{odim} && $me->{params}{matrix}->det($o2 = {lu=>undef})) {
     $me->{params}{inverse} = $me->{params}{matrix}->inv($o2);
   } else {
     delete $me->{params}{inverse};
@@ -2740,12 +2773,21 @@ sub new {
   # The meat -- just shift, matrix-multiply, and shift again.
   $me->{func} = sub {
     my ($in,$opt) = @_;
-    my $d = $opt->{matrix}->dim(0)-1;
-    barf("Linear transform: transform is @{[$d+1]}-D; data is ".$in->dim(0))
-        if $in->dim(0) <= $d;
-    my $x = $in->slice("0:$d")->copy + $opt->{pre};
-    my $out = $in->new_or_inplace;
-    $out->slice("0:$d") .= $x x $opt->{matrix} + $opt->{post};
+    my ($idim, $odim) = @$opt{qw(idim odim)};
+    barf("Linear transform: transform is $idim-D; data is ".$in->dim(0))
+        if $in->dim(0) < $idim;
+    barf("Linear transform: cannot apply non-square ($idim-D -> $odim-D) transform inplace")
+        if $idim != $odim && $in->is_inplace;
+    my $x = $in->slice([0, $idim - 1])->copy + $opt->{pre};
+    my $y = $x x $opt->{matrix} + $opt->{post};
+    my $out = $idim == $odim ? $in->new_or_inplace : do {
+      my @dims = $in->dims;
+      $dims[0] += $odim - $idim;
+      my $o = PDL->zeroes($in->type, @dims);
+      $o->slice([$odim, -1]) .= $in->slice([$idim, -1]) if $in->dim(0) > $idim;
+      $o;
+    };
+    $out->slice([0, $odim - 1]) .= $y;
     return $out;
   };
 
@@ -2761,6 +2803,83 @@ sub new {
   } : undef;
 
   return $me;
+}
+
+sub _meta_compatible {
+  my ($out_meta, $in_meta) = @_;
+  return 1 if !defined($out_meta) || !defined($in_meta);
+  if (!ref($out_meta) && !ref($in_meta)) {
+    return ($out_meta eq '' || $in_meta eq '' || $out_meta eq $in_meta) ? 1 : 0;
+  }
+  if (ref($out_meta) eq 'ARRAY' && ref($in_meta) eq 'ARRAY') {
+    return 1 if !@$out_meta || !@$in_meta;
+    return 0 if @$out_meta != @$in_meta;
+    for my $i (0 .. $#$out_meta) {
+      my ($a, $b) = ($out_meta->[$i], $in_meta->[$i]);
+      next if !defined($a) || $a eq '' || !defined($b) || $b eq '';
+      return 0 if $a ne $b;
+    }
+    return 1;
+  }
+  return 0;
+}
+
+sub _pad_linear {
+  my ($m, $pre, $post, $extra) = @_;
+  return ($m, $pre, $post) unless $extra > 0;
+  my ($odim, $idim) = $m->dims;
+  my $nm = PDL->zeroes($m->type, $odim + $extra, $idim + $extra);
+  $nm->slice([0, $odim - 1], [0, $idim - 1]) .= $m;
+  $nm->slice([$odim, -1], [$idim, -1])->diagonal(0, 1) .= 1;
+  my $npre = PDL->zeroes($m->type, $idim + $extra);
+  $npre->slice([0, $idim - 1]) .= $pre;
+  my $npost = PDL->zeroes($m->type, $odim + $extra);
+  $npost->slice([0, $odim - 1]) .= $post;
+  return ($nm, $npre, $npost);
+}
+
+sub try_fuse {
+  my ($self, $inner) = @_;
+  return undef unless ref($inner) eq __PACKAGE__;
+  return undef if $self->{is_inverse} || $inner->{is_inverse};
+
+  my ($idim1, $odim1) = @{$inner}{qw(idim odim)};
+  my ($idim2, $odim2) = @{$self}{qw(idim odim)};
+  return undef if $odim1 < $idim2 && $idim1 != $odim1;
+
+  return undef unless _meta_compatible($inner->{ounit}, $self->{iunit});
+  return undef unless _meta_compatible($inner->{otype}, $self->{itype});
+
+  my ($p1, $p2) = map PDL->topdl($_), $inner->{params}{matrix}, $self->{params}{matrix};
+  my ($pre1, $post1) = map $_ // 0, @{$inner->{params}}{qw(pre post)};
+  my ($pre2, $post2) = map $_ // 0, @{$self->{params}}{qw(pre post)};
+
+  # Embed lower-dim factor in an identity block so higher dims pass through unchanged
+  ($p2, $pre2, $post2) = _pad_linear($p2, $pre2, $post2, $odim1 - $idim2) if $odim1 > $idim2;
+  ($p1, $pre1, $post1) = _pad_linear($p1, $pre1, $post1, $idim2 - $odim1) if $odim1 < $idim2;
+
+  my $m = ($p1 x $p2)->sever;
+  my $mid_vec = PDL->zeroes($p2->dim(1)) + ($post1 + $pre2);
+  my $post = (($mid_vec x $p2)->clump(-1) + $post2)->sever;
+  my $pre  = PDL->topdl($pre1)->copy;
+
+  my ($idim, $odim) = ($m->dim(1), $m->dim(0));
+  my $fused = __PACKAGE__->new({
+    matrix => $m,
+    pre    => $pre,
+    post   => $post,
+    itype  => $inner->{itype},
+    iunit  => $inner->{iunit},
+    otype  => $self->{otype},
+    ounit  => $self->{ounit},
+  });
+  $fused->{params}{idim} = $fused->{idim} = $idim;
+  $fused->{params}{odim} = $fused->{odim} = $odim;
+  if (!defined($inner->{inv}) || !defined($self->{inv}) || $idim != $odim) {
+    $fused->{inv} = undef;
+    delete $fused->{params}{inverse};
+  }
+  return $fused;
 }
 
 sub stringify {
