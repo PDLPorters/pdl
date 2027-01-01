@@ -59,6 +59,10 @@ the "fastest" in memory.
 Both systems store rows contiguously in memory, but they label the
 indices differently. In PDL, the first index is the B<column>.
 
+So indices, and the dimensions in a shape, are in the opposite order:
+NumPy's last axis is PDL's dimension 0, and NumPy's C<axis=0> is PDL's last
+dimension, which can be written as C<-1>.
+
 =item B<2. Automatic Threading>
 
 PDL automatically distributes operations across CPU cores via POSIX
@@ -92,8 +96,8 @@ variables directly in parentheses.
   use PDL::NiceSlice;
 
   # NumPy                          # PDL
-  subset = a[0:5, :]               $subset = $a(0:4, :);
-  rev = a[::-1, ::2]               $rev = $a(-1:0, 0:-1:2);
+  subset = a[0:5, :]               $subset = $a(:, 0:4);
+  rev = a[::-1, ::2]               $rev = $a(0:-1:2, -1:0);
 
 =head2 Syntax Rosetta Stone
 
@@ -103,15 +107,18 @@ variables directly in parentheses.
   a = np.array([1,2,3])            $a = pdl(1,2,3);
   b = np.arange(10)                $b = sequence(10);
   c = np.zeros((3,3))              $c = zeros(3,3);
-  print(a.shape)                   print $a->dims;
+  print(a.shape)                   print $a->shape; (opposite order)
   print(a.dtype)                   print $a->type;
 
 =head3 Operations
 
   # NumPy                          # PDL
   res = a + b                      $res = $a + $b;
-  res = np.dot(a, b)               $res = inner($a, $b);
-  res = a.sum(axis=0)              $res = $a->sumover;
+  res = np.dot(a, b)               $res = inner($a, $b); (vectors)
+  res = a @ b                      $res = $a x $b;       (matrices)
+  res = a.sum()                    $res = $a->sum;
+  res = a.sum(axis=-1)             $res = $a->sumover;
+  res = a.sum(axis=0)              $res = $a->mv(-1,0)->sumover;
 
 =head2 In-place Operations (Memory Efficiency)
 
