@@ -171,6 +171,10 @@ mode, which defaults to off. In "print" mode, expressions you enter on
 the command line will have their values printed. Just like MATLAB,
 if you end the command with C<;>, nothing will be printed.
 
+=item Types, C<reshape> and empty lists
+
+See L<PDL::Guide::Migration::NumPy/Results That May Surprise You>.
+
 =back
 
 =head2 Creating ndarrays
@@ -554,6 +558,14 @@ Here is a "gotcha":
 
 If your conditional gives a syntax error, check that you wrote
 your C<elsif>'s correctly.
+
+=item B<Arrays in conditions>
+
+MATLAB accepts an array as a condition, and treats it as true if all its
+elements are nonzero. In PDL you need to say so, with C<all> or C<any>:
+
+  MATLAB:  if A > 0
+  PerlDL:  if (all($A > 0)) {
 
 =back
 

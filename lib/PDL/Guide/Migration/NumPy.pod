@@ -120,6 +120,52 @@ variables directly in parentheses.
   res = a.sum(axis=-1)             $res = $a->sumover;
   res = a.sum(axis=0)              $res = $a->mv(-1,0)->sumover;
 
+=head3 Functions with Different Names
+
+  # NumPy                          # PDL
+  res = np.cumsum(a, axis=-1)      $res = $a->cumusumover;
+  res = a.max(axis=-1)             $res = $a->maximum;
+  res = a.argmax(axis=-1)          $res = $a->maximum_ind;
+  res = a[a > 2]                   $res = $a->where($a > 2);
+  res = a + b[:, None]             $res = $a + $b->dummy(0);
+  res = a.std(axis=-1)             $res = ($a->statsover)[6];
+  res = np.linspace(0, 1, 5)       $res = zeroes(5)->xlinvals(0, 1);
+
+To find a function, search the documentation from the command line with
+C<pdldoc -a cumulative>, or from the PDL shells with C<apropos cumulative>.
+
+=head2 Results That May Surprise You
+
+=over 4
+
+=item B<Integer types stay integer>
+
+C<pdl(long, [700, 900]) / 1000> is C<[0 0]>, and C<avg> and C<average> of an
+integer ndarray are truncated. Convert with C<< ->double >> first, or use
+C<davg> and C<daverage>. (C<pdl(700, 900)> without a type is C<double>.)
+
+=item B<A non-integer Perl number turns C<float> into C<double>>
+
+If C<$x> is C<float>, C<$x * 2> is C<float> but C<$x * 0.1> is C<double>.
+Where the type matters, finish with C<< ->float >>.
+
+=item B<C<reshape> changes the ndarray itself>
+
+C<< $y = $x->reshape(3, 2) >> also changes the dimensions of C<$x>. To keep
+C<$x> as it was, use C<< $x->copy->reshape(3, 2) >>.
+
+=item B<An empty list does not give an empty ndarray>
+
+If C<@list> is empty, C<pdl(@list)> has one element, 0. Pass a reference,
+C<pdl(\@list)>, to get an empty ndarray.
+
+=item B<Conditions need exactly one element>
+
+C<if ($x E<gt> 0)> dies if C<$x> is empty or has more than one element. Use
+C<if (all($x E<gt> 0))> or C<if (any($x E<gt> 0))>.
+
+=back
+
 =head2 In-place Operations (Memory Efficiency)
 
 In NumPy, you prevent memory allocation by passing an C<out=>
