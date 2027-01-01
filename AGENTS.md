@@ -28,7 +28,22 @@ perl -Mblib -MPDL -E 'say $PDL::VERSION'
   back to parents unless detached with `->sever()`.
 - **Design for complex, bad values, and broadcasting:** Use `PDL_IF_BAD` /
   `HandleBad => 1` and consider complex types and broadcasting from the start.
-- **Tests:** Use `Test::More` + `Test::PDL` (`is_pdl($got, $expected)`).
+- **`broadcastloop` in `PDL::PP` code:** Without an explicit `broadcastloop`,
+  the whole `Code` runs once per broadcast. Put once-only steps, such as setup
+  or `$PDLSTATESETGOOD(a)`, outside an explicit `broadcastloop %{ ... %}`.
+- **Outputs are not broadcast over:** To add many inputs into one output, put
+  that dimension in the signature (`a(n); [io]b()`), not in the broadcast.
+- **Calling C functions:** From XS, call `make_physical` before passing a data
+  pointer, and `changed` after writing. C functions return an error string
+  rather than calling `barf`. See `PDL::DeveloperGuide`.
+- **Do not guess names or semantics from NumPy or MATLAB:** Search with
+  `perl -Mblib blib/script/pdldoc -a <word>`, and see
+  `PDL::Guide::Migration::NumPy` and `PDL::Guide::Migration::MATLAB`.
+- **Tests:** Use `Test::More` + `Test::PDL` (`is_pdl($got, $expected)`). Extend
+  an existing test file where there is one, and check that the new test fails
+  without the fix. Use non-square arrays, so that swapped dimensions show up.
+  CI runs test files in parallel (`HARNESS_OPTIONS=j4`), so give each its own
+  temporary directory (`File::Temp->newdir`).
 - **Debugging:** Use `PDL::Core::set_debugging(1)` (`PDLDEBUG_f`),
   `PDL::Core::pdump($pdl)` + `utils/address-pseudonymise`, and
   `$::PP_VERBOSE = 1` around `pp_def`.
