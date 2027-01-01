@@ -194,6 +194,7 @@ is ushort(65535)->max, 65535, 'max(highest ushort value) should not be BAD';
 sub X { PDL->pdl( [ [ 5, 4, 3 ], [ 2, 3, 1.5 ] ] ) }
 
 is_pdl X->average(),  PDL->pdl( [ 4,  2.1666666 ] ), "average";
+is_pdl avgover(X),  PDL->pdl( [ 4,  2.1666666 ] ), "avgover, a synonym, is exported";
 is_pdl X->sumover(),  PDL->pdl( [ 12, 6.5 ] ),     "sumover";
 is_pdl X->prodover(), PDL->pdl( [ 60, 9 ] ),       "prodover";
 
