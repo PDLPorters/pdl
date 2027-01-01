@@ -398,7 +398,7 @@ my $nf = t_code(sub { $_[0] + 10 });
 my $mixed = t_compose($s, $o, $nf);
 isa_ok $mixed, 'PDL::Transform::Composition', 'mixed composition with non-fusable transform stays PDL::Transform::Composition';
 is scalar(@{$mixed->{params}{clist}}), 2, 'adjacent linear pair collapsed inside 3-element composition';
-is $mixed->{name}, $mixed->{params}{clist}[0]{name} . ' o ' . $mixed->{params}{clist}[1]{name}, 'composition name reflects post-fusion clist';
+is $mixed->{name}, 'linear o code', 'composition name reflects post-fusion clist';
 is_pdl $mixed->apply($pts), $s->apply($o->apply($nf->apply($pts))), 'mixed fused composition applies in mathematical order';
 
 # Non-square, matmul-compatible fusion (3D -> 2D -> 4D) with non-zero pre and post on both
@@ -415,22 +415,41 @@ is $rect_fused->{idim}, 3, 'fused non-square t_linear has inner idim';
 is $rect_fused->{odim}, 4, 'fused non-square t_linear has outer odim';
 my $pts3 = pdl([1, 2, 3], [-2, 0.5, 4]);
 is_pdl $rect_fused->apply($pts3), $t_out->apply($t_in->apply($pts3)), 'fused non-square t_linear with pre/post matches sequential apply';
+my $pts5 = pdl([1, 2, 3, 9, -7], [-2, 0.5, 4, 11, 13]);
+is_pdl $rect_fused->apply($pts5), $t_out->apply($t_in->apply($pts5)), 'non-square t_linear preserves passive higher dims and matches sequential apply';
 throws_ok { $t_in->apply($pts3->copy->inplace) } qr/inplace/i, 'non-square t_linear throws when applied inplace';
 my $pts_ip = $pts->copy;
 $fused->apply($pts_ip->inplace);
 is_pdl $pts_ip, $t2->apply($t1->apply($pts)), 'square fused t_linear works inplace';
 
+# Undefined idim/odim throws at composition time; 0-dim transforms (e.g. t_identity) still compose
+my $undef_dim = t_linear(scale => [2, 2]);
+$undef_dim->{idim} = undef;
+throws_ok { t_compose($undef_dim, $t1) } qr/undefined idim\/odim/i, 'composing transform with undefined idim/odim throws';
+my $with_id = t_compose($t1, t_identity());
+isa_ok $with_id, 'PDL::Transform::Composition', 't_identity (0-dim) still composes with t_linear';
+is_pdl $with_id->apply($pts), $t1->apply($pts), 't_linear o t_identity matches t_linear apply';
+
 # Dimensionally incompatible non-square pair throws at composition time
 throws_ok { t_compose($t_in, $t_in) } qr/incompatible dimensions/i, 'composing incompatible non-square t_linear pair (3D->2D o 3D->2D) throws';
 
-# Square transforms with different dims (e.g. 2D o 3D, or 3D Linear o 2D Cartography as in PDL::Graphics::TriD)
-# pass higher dims through unchanged: they compose cleanly without fusing
+# Different-dim t_linear pairs fuse via identity-block embedding (2D o 3D, 3D o 2D, and 2D->4D o 3D->3D)
 my $t3d = t_linear({ scale => [2, 3, 4], pre => [1, -1, 2], post => [0.5, 1.5, -0.5] });
-my $incompat = t_compose($t2, $t3d);
-isa_ok $incompat, 'PDL::Transform::Composition', 'different-dim square t_linear pair (2D o 3D) composes without fusing';
-is scalar(@{$incompat->{params}{clist}}), 2, '2D o 3D keeps both transforms in clist';
-is_pdl $incompat->apply($pts3), $t2->apply($t3d->apply($pts3)), '2D o 3D applies cleanly on 3D vectors';
+my $fused_2o3 = t_compose($t2, $t3d);
+isa_ok $fused_2o3, 'PDL::Transform::Linear', '2D o 3D square t_linear pair fuses via identity embedding';
+is_pdl $fused_2o3->apply($pts3), $t2->apply($t3d->apply($pts3)), 'fused 2D o 3D apply matches sequential apply';
+is_pdl $fused_2o3->invert($fused_2o3->apply($pts3)), $pts3, 'fused 2D o 3D invert round-trips';
 
+my $fused_3o2 = t_compose($t3d, $t2);
+isa_ok $fused_3o2, 'PDL::Transform::Linear', '3D o 2D square t_linear pair fuses via identity embedding';
+is_pdl $fused_3o2->apply($pts3), $t3d->apply($t2->apply($pts3)), 'fused 3D o 2D apply matches sequential apply';
+is_pdl $fused_3o2->invert($fused_3o2->apply($pts3)), $pts3, 'fused 3D o 2D invert round-trips';
+
+my $fused_rect_embed = t_compose($t_out, $t3d);
+isa_ok $fused_rect_embed, 'PDL::Transform::Linear', '2D->4D o 3D->3D fuses into 3D->5D Linear';
+is_pdl $fused_rect_embed->apply($pts3), $t_out->apply($t3d->apply($pts3)), 'fused 2D->4D o 3D->3D matches sequential apply';
+
+# Non-linear square pass-through (3D Linear o 2D Cartography, as used by PDL::Graphics::TriD)
 my $trid_like = t_linear(dims => 3, scale => [2, 3, 4]) x t_sinusoidal();
 isa_ok $trid_like, 'PDL::Transform::Composition', '3D Linear o 2D Cartography (PDL::Graphics::TriD pattern) composes';
 my $pts_cart = pdl([10, 20, 5], [-15, 30, -2]);
