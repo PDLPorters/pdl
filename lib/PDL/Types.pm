@@ -540,16 +540,11 @@ sub complexversion {
 sub isnan { sprintf $_[0][1]{isnan}, $_[1] }
 sub isfinite { sprintf $_[0][1]{isfinite}, $_[1] }
 
-my (%bswap_cache, %howbig_cache);
+my %howbig_cache;
 sub bswap {
   PDL::Core::barf('Usage: $type->bswap with no args') if @_ > 1;
-  return $bswap_cache{$_[0][0]} if $bswap_cache{$_[0][0]};
-  my $size = $_[0]->howbig;
-  return $bswap_cache{$_[0][0]} = sub {} if $size < 2;
   require PDL::IO::Misc;
-  my $swapper = PDL->can("bswap$size");
-  PDL::Core::barf("Type::bswap couldn't find swap function for $_[0][1]{shortctype}, size was '$size'") if !defined $swapper;
-  $bswap_cache{$_[0][0]} = $swapper;
+  \&PDL::bswap;
 }
 
 sub howbig {

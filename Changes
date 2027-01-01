@@ -26,6 +26,7 @@
 - many documentation improvements (#585 #571 #584 #583 #580 #565 #433 #393) - thanks @goosh-gh and @cjac
 - many test coverage improvements (#570 #569 #568 #567 #566) - thanks @cjac
 - PP key Synonyms now also exports the names, so e.g. avgover($x) works again (#587) - thanks @goosh-gh
+- add IO::Misc::bswap for all types incl complex, used by Type::bswap and IO::FlexRaw; bswap{2,4,8,12,16} are now synonyms for it, bswap{24,32} removed (#587) - thanks @goosh-gh
 
 2.106 2026-08-19
 - mkgen can now extract .pod.PL, PDL::Index is now created from such

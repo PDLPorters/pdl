@@ -56,38 +56,47 @@ use List::Util;
 
 !NO!SUBS!
 
-sub defswap {
-  my ($bytes, $doc) = @_;
-  my $sized_type = "struct {char n[$bytes];}";
-  pp_def(
-    "bswap$bytes",
-    Pars => '[io] x()',
-    HandleBad => 1,
-    RedoDimsCode => pp_line_numbers(__LINE__,<<EOF),
-if (sizeof(\$GENERIC(x)) < $bytes)
-  \$CROAK("Tried to bswap size $bytes but data type only %zd bytes", sizeof(\$GENERIC(x)));
+use PDL::Types qw(ppdefs_all);
+pp_def('bswap',
+  Pars => '[io] x()',
+  GenericTypes => [ppdefs_all()],
+  HandleBad => 1,
+  Synonyms => [map "bswap$_", 2, 4, 8, 12, 16],
+  Code => pp_line_numbers(__LINE__,<<'EOF'),
+if (sizeof($GENERIC()) == 1) return PDL_err;
+/* a complex value is two parts, each swapped in place */
+const int nparts = PDL_IF_GENTYPE_REAL(1,2), size = sizeof($GENERIC()) / nparts;
+broadcastloop %{
+PDL_Byte *p = (PDL_Byte *)&$x();
+int part, i;
+for (part = 0; part < nparts; part++, p += size)
+  for (i = 0; i < size/2; i++) {
+    PDL_Byte tmp = p[i];
+    p[i] = p[size-1-i];
+    p[size-1-i] = tmp;
+  }
+%}
 EOF
-    Code => pp_line_numbers(__LINE__,<<EOF),
-int i;
-int n = sizeof(\$x()) / $bytes;
-$sized_type *aa = (void *) &\$x();
-for (i=0;i<n; i++) {
-  $sized_type bb; memcpy(&bb, aa+i, $bytes);
-  PDL_Byte *a = (PDL_Byte*) (void*) (aa+i);
-  PDL_Byte *b = (PDL_Byte*) &bb;
-  @{[map "a[$_] = b[".($bytes-$_-1)."];", 0..$bytes-1]}
-}
+  Doc => <<'EOF',
+=for ref
+
+Swaps the byte order of each value, inplace
+
+=for usage
+
+  bswap($x);
+  $x->bswap;
+
+The number of bytes swapped is the size of the type of the ndarray. For
+complex types, the real and imaginary parts are swapped separately.
+Does nothing for types with a size of one byte.
+
+The names with a number are older, and do the same as C<bswap>: the number
+is not used.
 EOF
-    Doc  => $doc,
-  );
-}
-defswap(2, "Swaps pairs of bytes in argument x()");
-defswap(4, "Swaps quads of bytes in argument x()");
-defswap(8, "Swaps octets of bytes in argument x()");
-defswap(12, "Swaps 12s of bytes in argument x()");
-defswap(16, "Swaps 16s of bytes in argument x()");
-defswap(24, "Swaps 24s of bytes in argument x()");
-defswap(32, "Swaps 32s of bytes in argument x()");
+  BadDoc => 'Bad values are swapped like any other value.',
+);
+
 
 pp_addpm(<<'!NO!SUBS!');
 
