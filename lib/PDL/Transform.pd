@@ -2817,44 +2817,37 @@ sub try_fuse {
   return undef unless ref($inner) eq __PACKAGE__;
   return undef if $self->{is_inverse} || $inner->{is_inverse};
 
-  my $idim1 = $inner->{idim} || 0;
-  my $odim1 = $inner->{odim} || 0;
-  my $idim2 = $self->{idim}  || 0;
-  my $odim2 = $self->{odim}  || 0;
-  return undef if $odim1 && $idim2 && $odim1 != $idim2;
+  my ($idim1, $odim1) = @{$inner}{qw(idim odim)};
+  my ($idim2, $odim2) = @{$self}{qw(idim odim)};
+  return undef if $odim1 != $idim2;
 
   return undef unless _meta_compatible($inner->{ounit}, $self->{iunit});
   return undef unless _meta_compatible($inner->{otype}, $self->{itype});
 
-  my $idim = $idim1 || $idim2;
-  my $odim = $odim2 || $odim1;
+  my ($idim, $odim) = ($idim1, $odim2);
 
-  my $m1 = $inner->{params}{matrix};
-  my $m2 = $self->{params}{matrix};
+  my ($m1, $m2) = ($inner->{params}{matrix}, $self->{params}{matrix});
   my $m;
   if (defined($m1) && defined($m2)) {
-    my $p1 = UNIVERSAL::isa($m1, 'PDL') ? $m1 : PDL->pdl($m1);
-    my $p2 = UNIVERSAL::isa($m2, 'PDL') ? $m2 : PDL->pdl($m2);
+    my ($p1, $p2) = map PDL->topdl($_), $m1, $m2;
     $m = ($p1->ndims < 2 || $p2->ndims < 2)
       ? ($p1 * $p2)->sever
       : ($p1 x $p2)->sever;
   } elsif (defined $m1) {
-    $m = UNIVERSAL::isa($m1, 'PDL') ? $m1->copy : PDL->pdl($m1);
+    $m = PDL->topdl($m1)->copy;
   } elsif (defined $m2) {
-    $m = UNIVERSAL::isa($m2, 'PDL') ? $m2->copy : PDL->pdl($m2);
+    $m = PDL->topdl($m2)->copy;
   }
 
-  my $pre1  = defined($inner->{params}{pre})  ? $inner->{params}{pre}  : 0;
-  my $post1 = defined($inner->{params}{post}) ? $inner->{params}{post} : 0;
-  my $pre2  = defined($self->{params}{pre})   ? $self->{params}{pre}   : 0;
-  my $post2 = defined($self->{params}{post})  ? $self->{params}{post}  : 0;
+  my ($pre1, $post1) = map $_ // 0, @{$inner->{params}}{qw(pre post)};
+  my ($pre2, $post2) = map $_ // 0, @{$self->{params}}{qw(pre post)};
 
   my $mid = $post1 + $pre2;
   my $mid_m2;
   if (!defined $m2) {
     $mid_m2 = $mid;
   } else {
-    my $p2 = UNIVERSAL::isa($m2, 'PDL') ? $m2 : PDL->pdl($m2);
+    my $p2 = PDL->topdl($m2);
     if ($p2->ndims < 2) {
       $mid_m2 = $mid * $p2;
     } else {
@@ -2879,10 +2872,8 @@ sub try_fuse {
   }
 
   my $fused = __PACKAGE__->new(\%args);
-  $fused->{idim} = $idim;
-  $fused->{odim} = $odim;
-  $fused->{params}{idim} = $idim;
-  $fused->{params}{odim} = $odim;
+  $fused->{params}{idim} = $fused->{idim} = $idim;
+  $fused->{params}{odim} = $fused->{odim} = $odim;
   if (!defined($inner->{inv}) || !defined($self->{inv}) || $idim != $odim) {
     $fused->{inv} = undef;
     delete $fused->{params}{inverse};

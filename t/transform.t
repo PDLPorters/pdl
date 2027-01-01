@@ -416,16 +416,46 @@ is $rect_fused->{odim}, 4, 'fused non-square t_linear has outer odim';
 my $pts3 = pdl([1, 2, 3], [-2, 0.5, 4]);
 is_pdl $rect_fused->apply($pts3), $t_out->apply($t_in->apply($pts3)), 'fused non-square t_linear with pre/post matches sequential apply';
 
-# Dimensionally incompatible pair (inner odim=2 != outer idim=3) must not fuse
+# Dimensionally incompatible pair (inner odim=2 != outer idim=3) must not fuse and throws on apply
 my $incompat_rect = t_compose($t_in, $t_in);
 isa_ok $incompat_rect, 'PDL::Transform::Composition', 'matmul-incompatible non-square t_linear pair does not fuse';
 is scalar(@{$incompat_rect->{params}{clist}}), 2, 'incompatible non-square pair keeps both transforms in clist';
+throws_ok { $incompat_rect->apply($pts3) } qr/3-D; data is 2/, 'applying incompatible non-square composition throws';
 
 # Dimensionally incompatible square pair (2D o 3D) must not fuse
 my $t3d = t_linear({ scale => [2, 3, 4], pre => [1, -1, 2], post => [0.5, 1.5, -0.5] });
 my $incompat = t_compose($t2, $t3d);
 isa_ok $incompat, 'PDL::Transform::Composition', 'matmul-incompatible t_linear pair (2D o 3D) does not fuse';
 is scalar(@{$incompat->{params}{clist}}), 2, 'incompatible pair keeps both transforms in clist';
+
+# 3-way linear composition collapses to a single Linear
+my $t3 = t_linear(scale => [0.5, 4], post => [1, 1]);
+my $fused3 = $t3 x $t2 x $t1;
+isa_ok $fused3, 'PDL::Transform::Linear', '3-way linear composition collapses to single Linear';
+my $exp3 = $t3->apply($t2->apply($t1->apply($pts)));
+is_pdl $fused3->apply($pts), $exp3, '3-way fused apply matches sequential apply';
+is_pdl $fused3->invert($exp3), $pts, '3-way fused invert recovers input';
+
+# Incompatible metadata prevents fusion; compatible metadata fuses
+my $u1 = t_linear(scale => [2, 2], ounit => ['m', 'm']);
+my $u2 = t_linear(scale => [3, 3], iunit => ['deg', 'deg']);
+isa_ok $u2 x $u1, 'PDL::Transform::Composition', 'incompatible iunit/ounit prevents fusion';
+
+my $ty1 = t_linear(scale => [2, 2], otype => ['X', 'Y']);
+my $ty2 = t_linear(scale => [3, 3], itype => ['RA', 'DEC']);
+isa_ok $ty2 x $ty1, 'PDL::Transform::Composition', 'incompatible itype/otype prevents fusion';
+
+my $c1 = t_linear(scale => [2, 2], ounit => ['m', 'm'], otype => ['X', 'Y']);
+my $c2 = t_linear(scale => [3, 3], iunit => ['m', 'm'], itype => ['X', 'Y']);
+isa_ok $c2 x $c1, 'PDL::Transform::Linear', 'compatible metadata fuses';
+
+# Singular / non-invertible factor forces inv => undef
+my $sing = t_linear(matrix => pdl([1, 0], [0, 0]));
+my $reg  = t_linear(scale => [2, 3]);
+my $fused_sing = $reg x $sing;
+isa_ok $fused_sing, 'PDL::Transform::Linear', 'singular linear still fuses';
+ok !defined($fused_sing->{inv}), 'fused singular linear has inv => undef';
+throws_ok { $fused_sing->invert(pdl(1, 2)) } qr/no inverse/i, 'inverting singular fused linear croaks';
 }
 
 done_testing;
