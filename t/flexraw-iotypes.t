@@ -21,6 +21,14 @@ for my $type (@types) {
   is_pdl $pdl, $npdl;
 }
 
+for my $type (grep !$_->real, @types) {
+  my $pdl = ((sequence(10) + 1) * (1 + 2 * i()))->convert($type);
+  my $swapped = $pdl->copy;
+  $type->bswap->($swapped);
+  my $hdr = writeflex $data, $swapped;
+  is_pdl readflex($data, [{Type=>'swap'}, @$hdr]), $pdl, "$type byte-swapped";
+}
+
 unlink $data, "${data}.hdr";
 
 done_testing;

@@ -263,7 +263,6 @@ use warnings;
 use PDL;
 use Exporter;
 use PDL::Types ':All';
-use PDL::IO::Misc qw(bswap4);
 
 our @ISA = qw/Exporter/;
 our @EXPORT = qw/writeflex writeflexhdr readflex mapflex glueflex/;
@@ -274,10 +273,6 @@ my %flextypes = map +($_->ioname => $_->enum,
   $_->enum => $_->enum,
   $_->ppsym => $_->enum,
 ), types();
-my %flexswap = map {
-  my $nb = PDL::Core::howbig(my $val = $_->enum);
-  $nb > 1 ? ($val =>  "bswap$nb") : ()
-} types();
 
 our $verbose = 0;
 our $writeflexhdr //= 0;
@@ -560,10 +555,7 @@ sub readflex {
       $offset += readchunk($d,$pdl,$len,$name, $offset);
     }
     $chunkread += $len;
-    if ($swapbyte) {
-      my $method = $flexswap{$type};
-      $pdl->$method if $method;
-    }
+    bswap($pdl) if $swapbyte;
     if ($newfile && $f77mode) {
       if ($zipt || $swapbyte) {
         $chunk = $pdl->copy;
@@ -573,12 +565,12 @@ sub readflex {
         SWAP: foreach (0,1) {
           seek($d,4,0);
           $swapbyte = $_;
-          bswap4($pdl) if $swapbyte;
+          bswap($pdl) if $swapbyte;
           $chunk = $pdl->copy;
           next SWAP if !seek($d,$pdl->at,1);
           next SWAP if read($d,${$chunk->get_dataref},$len) != $len;
           $chunk->upd_data;
-          bswap4($chunk) if $swapbyte;
+          bswap($chunk) if $swapbyte;
           next SWAP if $pdl->at != $chunk->at;
           $chunkread = 0;
           barf "Error can't rewind" if !seek($d,4,0);
@@ -596,14 +588,14 @@ sub readflex {
       $chunkread = 0;
       my ($check) = $chunk->copy;
       $offset += readchunk($d,$check,4,$name,$offset);
-      bswap4($check) if $swapbyte;
+      bswap($check) if $swapbyte;
       if ($check->at ne $chunk->at) {
         barf "F77 file format error for $check cf $chunk";
         last READ;
       }
       last READ if eof $d;
       $offset += readchunk($d,$chunk,4,$name,$offset);
-      bswap4($chunk) if $swapbyte;
+      bswap($chunk) if $swapbyte;
     }
   }
   wantarray ? @out : $out[0];

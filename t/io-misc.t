@@ -89,8 +89,27 @@ is_pdl $y, long(50331648), "bswap4";
 $x = short(3);
 $x->type->bswap->($x);
 is_pdl $x, short(768), "bswap Type method";
-eval {$x->bswap8};
-like $@, qr/Tried to/, 'bswap of greater than ndarray type-size gives error';
+for my $n (2, 4, 8, 12, 16) {
+  $x = long(3);
+  PDL->can("bswap$n")->($x);
+  is_pdl $x, long(50331648), "bswap$n is the same as bswap";
+}
+
+for my $type (PDL::Types::types()) {
+  my $size = ($type->real ? $type : $type->realversion)->howbig;
+  my $orig = sequence($type, 3) + 1;
+  $orig = ($orig + i() * ($orig + 3))->convert($type) if !$type->real;
+  # real and imaginary parts are swapped separately, and stay in place
+  my $want = join '', map scalar(reverse $_), unpack "(a$size)*", ${$orig->get_dataref};
+  my $swapped = $orig->copy;
+  $type->bswap->($swapped);
+  ok ${$swapped->get_dataref} eq $want, "$type bswap Type method gives right bytes";
+  $type->bswap->($swapped);
+  is_pdl $swapped, $orig, { atol => 0, rtol => 0, test_name => "$type bswap twice is identity" };
+  my $part = $orig->copy;
+  $part->slice('1:2')->bswap;
+  ok ${$part->get_dataref} eq substr(${$orig->get_dataref}, 0, $type->howbig).substr($want, $type->howbig), "$type bswap of a slice";
+}
 
 ############# Test rasc  #############
 
