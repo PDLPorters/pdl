@@ -1212,9 +1212,9 @@ if ($SIZE(p) >= $SIZE(m) && $SIZE(q) >= $SIZE(n)) {
 	loop (p=lx:cx,q=ly:cy) %{
 	  $O() += $Int();
 	%}
-	ly = cy + 1;
+	ly = cy;
       %}
-      lx = cx + 1;
+      lx = cx;
     %}
   %}
 }
@@ -1234,9 +1234,9 @@ else if ($SIZE(p) < $SIZE(m) && $SIZE(q) < $SIZE(n)) {
 	  num++;
 	%}
 	$O() += temp/num;
-	ly = cy + 1;
+	ly = cy;
       %}
-      lx = cx + 1;
+      lx = cx;
     %}
   %}
 }
@@ -1258,9 +1258,9 @@ else if ($SIZE(p) >= $SIZE(m) && $SIZE(q) < $SIZE(n)) {
 	loop (p=lx:cx) %{
 	  $O() += temp/num;
 	%}
-	ly = cy + 1;
+	ly = cy;
       %}
-      lx = cx + 1;
+      lx = cx;
     %}
   %}
 }
@@ -1282,9 +1282,9 @@ else if ($SIZE(p) < $SIZE(m) && $SIZE(q) >= $SIZE(n)) {
 	loop (q=ly:cy) %{
 	  $O() += temp/num;
 	%}
-	ly = cy + 1;
+	ly = cy;
       %}
-      lx = cx + 1;
+      lx = cx;
     %}
   %}
 }
