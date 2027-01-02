@@ -66,7 +66,15 @@ is_pdl $pb, $pa, "original image recovered";
     my $x     = xvals( 10, 10 ) + yvals( 10, 10 ) * 10;
     my $index = cat( 3 + xvals( 5, 5 ) * 0.25, 7 + yvals( 5, 5 ) * 0.25 )
       ->reorder( 2, 0, 1 );
-    is_pdl $x->long->interpND($index, {method=>'f'}), long('36 36 34 34 35; 51 51 49 49 50; 52 51 49 49 51; 33 33 31 31 32; 26 26 24 24 25');
+    is_pdl $x->interpND($index, {method=>'f'})->slice('0:-1:4,0:-1:4'), pdl('73 74; 83 84'), 'interpND fft gives the data at the data points';
+    $x = sequence(8,5);
+    my ($tx, $ty) = map $_->[0] * atan2(0,-1) * 2 / $_->[1], [$x->xvals,8], [$x->yvals,5];
+    my $f = sub { 2 + sin($_[0]) - cos(3*$_[0]) + cos($_[0] - 2*$_[1]) };
+    $index = pdl('1.25 3.5; 6.75 0.1; 7.5 4.5');
+    my @i = map $index->slice("($_)") * atan2(0,-1) * 2 / (8,5)[$_], 0, 1;
+    my $stash = [];
+    is_pdl $f->($tx,$ty)->interpND($index, {method=>'f', fft=>$stash}), $f->(@i), 'interpND fft between the data points';
+    is_pdl $x->interpND($index, {method=>'f', fft=>$stash}), $f->(@i), 'interpND fft with stashed FFT';
 }
 
 {

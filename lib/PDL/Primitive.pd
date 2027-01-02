@@ -3271,12 +3271,14 @@ sub PDL::interpND {
      }
 
      my $i;
+     my $dims = pdl($source->dims);
      my $c = PDL::Basic::ndcoords($source);               # (dim, source-dims)
+     $c = $c - $dims * ($c * 2 > $dims); # upper half are the negative frequencies
      for $i(1..$index->ndims-1) {
 	 $c = $c->dummy($i,$index->dim($i))
      }
      my $id = $index->ndims-1;
-     my $phase = (($c * $index * 3.14159 * 2 / pdl($source->dims))
+     my $phase = (($c * $index * atan2(0,-1) * 2 / $dims)
 		  ->sumover) # (index-dims, source-dims)
  	          ->reorder($id..$id+$source->ndims-1,0..$id-1); # (src, index)
 
@@ -3287,7 +3289,7 @@ sub PDL::interpND {
 	 $phref = $phref->dummy(-1,$index->dim($i));
 	 $mag = $mag->dummy(-1,$index->dim($i));
      }
-     my $out = cos($phase + $phref ) * $mag;
+     my $out = cos($phase - $phref ) * $mag; # $phref is minus the FFT's phase
      $out = $out->clump($source->ndims)->sumover;
      $out = $out->convert($source->type->enum) if $out->type != $source->type;
      return $out;
