@@ -296,4 +296,18 @@ is_pdl my $new = $im->rot2d(45,7,1), # degrees, background value, yes anti-alias
 is_deeply [$new->dims], [rotnewsz 10,10,45];
 }
 
+{
+my @cases = (
+  [sequence(3,2), zeroes(6,4), pdl([0,0,1,1,2,2],[0,0,1,1,2,2],[3,3,4,4,5,5],[3,3,4,4,5,5]), 'enlarge'],
+  [sequence(6,4), zeroes(3,2), pdl([3.5,5.5,7.5],[15.5,17.5,19.5]), 'reduce'],
+  [sequence(3,4), zeroes(6,2), pdl([1.5,1.5,2.5,2.5,3.5,3.5],[7.5,7.5,8.5,8.5,9.5,9.5]), 'enlarge x, reduce y'],
+  [sequence(6,2), zeroes(3,4), pdl([0.5,2.5,4.5],[0.5,2.5,4.5],[6.5,8.5,10.5],[6.5,8.5,10.5]), 'reduce x, enlarge y'],
+);
+for (@cases) {
+  my ($in, $out, $exp, $label) = @$_;
+  rescale2d($in, $out);
+  is_pdl $out, $exp, "rescale2d $label";
+}
+}
+
 done_testing;
